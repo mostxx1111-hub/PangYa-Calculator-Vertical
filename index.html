@@ -680,7 +680,7 @@ window.PGEngine = (() => {
   return { calculate, dunk, fineAim, withPower, cobraNear, MISS, BEAM, rangeOf, fullCarry, stats, fullPath, putt, puttScale, PUTT_V, CLUBS, SHOT };
 })();
 const pangyaAnswer=(input)=>{
-  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:-input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,ground:input.ground||100});
+  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,ground:input.ground||100});
   if(!r||!r.ok)return null;
   return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range};
 };
