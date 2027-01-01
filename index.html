@@ -120,7 +120,7 @@ output{
   box-shadow:inset 0 1px 0 color-mix(in srgb, var(--accent) 20%, transparent);
   position:relative;
 }
-output b{display:block;font-size:1.25rem;font-weight:800;color:var(--ink);letter-spacing:.01em}
+output b{display:block;font-size:2.1rem;font-weight:800;color:var(--ink);letter-spacing:.01em}
 output b:first-of-type{
   background:linear-gradient(90deg, var(--ink), var(--accent) 160%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -224,41 +224,12 @@ details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
       <p id="hint2" aria-live="polite">วางภาพด้วย Ctrl+V หรือเลือกไฟล์</p>
       <div class="b" id="move2"></div>
       <canvas id="ball" hidden style="display:block;margin:auto;max-width:100%"></canvas>
-      <svg viewBox="-60 -60 120 120" role="img" aria-label="เส้นแสดงความเอียงและความโค้ง">
-        <defs>
-          <radialGradient id="ballShade" cx="35%" cy="30%" r="80%">
-            <stop offset="0%" stop-color="color-mix(in srgb, var(--accent) 22%, var(--card))"/>
-            <stop offset="55%" stop-color="color-mix(in srgb, var(--go) 22%, var(--card))"/>
-            <stop offset="100%" stop-color="color-mix(in srgb, var(--ink) 35%, var(--card))"/>
-          </radialGradient>
-          <radialGradient id="blobA" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="color-mix(in srgb, var(--accent) 55%, transparent)"/>
-            <stop offset="100%" stop-color="transparent"/>
-          </radialGradient>
-          <radialGradient id="blobB" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="color-mix(in srgb, var(--go2) 55%, transparent)"/>
-            <stop offset="100%" stop-color="transparent"/>
-          </radialGradient>
-          <clipPath id="ballClip"><circle r="55"/></clipPath>
-        </defs>
-        <circle r="55" fill="url(#ballShade)" stroke="var(--line)"/>
-        <g clip-path="url(#ballClip)" opacity=".8">
-          <circle cx="-22" cy="-18" r="30" fill="url(#blobA)"/>
-          <circle cx="20" cy="15" r="34" fill="url(#blobB)"/>
-          <circle cx="12" cy="-28" r="18" fill="url(#blobA)" opacity=".7"/>
-          <circle cx="-18" cy="22" r="22" fill="url(#blobB)" opacity=".6"/>
-        </g>
-        <g clip-path="url(#ballClip)">
-          <path id="tilt" fill="none" stroke="var(--go)" stroke-width="4" stroke-linecap="round"/>
-          <path id="tiltShadow" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
-        </g>
-        <circle r="55" fill="none" stroke="var(--line)"/>
+      <svg viewBox="-60 -60 120 120" role="img" aria-label="เส้นแสดงความเอียง">
+        <circle r="55" fill="none" stroke="currentColor"/>
+        <line id="tilt" x1="-55" x2="55" stroke="var(--go)" stroke-width="4"/>
       </svg>
-      <label>แกน 1: เอียงซ้าย/ขวา <span id="deg"></span><input id="t" type="range" min="-15" max="15" step="0.2" value="0"></label>
-      <div class="b" id="tiltPreset"></div>
-      <label>ลูกเอียงโค้งขึ้น/ลง <span id="deg2"></span><input id="t2" type="range" min="-15" max="15" step="0.2" value="0"></label>
-      <div class="b" id="curvePreset"></div>
-      <p>ขยับทั้งสองแกนให้เส้นทับเส้นในภาพ แกน 1 ใส่ค่าสโลปให้อัตโนมัติ ส่วนแกน 2 ช่วยให้เทียบรูปทรงง่ายขึ้นเท่านั้น ยังไม่มีผลต่อค่าที่คำนวณ</p>
+      <label>ความเอียง <span id="deg"></span><input id="t" type="range" min="-15" max="15" step="0.2" value="0"></label>
+      <p>เลื่อนให้เส้นตรงกับในเกม ค่าสโลปจะใส่ให้อัตโนมัติ</p>
       <p><small>คำนวณด้วยตัวจำลองฟิสิกส์ SuperSS © 2021 Acrisio Fragoso Vieira Filho (สัญญา MIT)</small></p>
     </section>
   </div>
@@ -310,7 +281,7 @@ class Sim {
     const s = this.s, c = this.c; this.spikeInit = this.spikeMed = this.cobraInit = -1; this.x = this.y = this.z = 0; this.count = 0; this.apexAt = -1;
     const sp = s.spin / 30, cv = s.curve / 30, ground = s.ground || 100; let p = power(s, sp);
     this.rangeShot = range(s); this.powerFactor = p; p *= Math.sqrt(pct); if (s.kind === 1 || s.kind === 2) p *= 1.3; p *= Math.sqrt(ground * .01); this.powerShot = p; this.pctSqrt = Math.sqrt(pct);
-    const a = mira - cv * CURVE_DEG, d = c.degree * RAD + (this.dc === 4 ? 0 : sp * SPIN_DEG) + (s.vertical || 0) * RAD; this.spin = sp; const curva = cv - this.slopeX * Math.cos(mira) * .5; p *= Math.abs(curva) * .1 + 1;
+    const a = mira - cv * CURVE_DEG, d = c.degree * RAD + (this.dc === 4 ? 0 : sp * SPIN_DEG); this.spin = sp; const curva = cv - this.slopeX * Math.cos(mira) * .5; p *= Math.abs(curva) * .1 + 1;
     const f = Math.cos(d) * p; this.vx = -Math.sin(a) * f; this.vy = Math.sin(d) * p; this.vz = Math.cos(a) * f; this.rotCurve = curva * pct; this.rotSpin = this.dc === 4 ? spinPower(s) * pct * pct : 0;
   }
   setSpeed(v) { const l = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz), k = l ? v / l : 0; this.vx *= k; this.vy *= k; this.vz *= k; }
@@ -437,31 +408,17 @@ function calc(){
   const club=Object.keys(CLUB_OFFSETS).indexOf(sel.club), kind=['Dunk','Tomahawk','Spike','Cobra'].indexOf(sel.shot), ps=Object.keys(psYd).indexOf(sel.ps);
   const out=$('out');
   if(!($('w').value!==''&&$('h').value!==''&&n('d')>0)){out.textContent='กรอกตัวเลขให้ครบ และระยะต้องมากกว่า 0';return}
-  const r=pangyaAnswer({pwr:n('cp'),aux:n('drive')-200-2*n('cp'),psCard:n('psc'),club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,ground:n('ground')||100,spin:n('spin'),curve:0,slope:n('s'),vertical:n('t2')});
+  const r=pangyaAnswer({pwr:n('cp'),aux:n('drive')-200-2*n('cp'),psCard:n('psc'),club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,ground:n('ground')||100,spin:n('spin'),curve:0,slope:n('s')});
   if(!r){out.textContent='คำนวณช็อตนี้ไม่ได้ ลองเปลี่ยนไม้ ท่าตี หรือ Power Shot (สปินต้องไม่เกิน 30)';return}
   $('max').value=Math.round(r.full);
   const deg=Math.abs(r.aimDeg);
-  out.innerHTML='<div style="font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:6px">'+sel.club+' • '+sel.shot+' • '+sel.ps+'</div><b>'+r.yards.toFixed(1)+' หลา</b>'+r.pct.toFixed(1)+'%<b>'+(deg<.005?'เล็งตรง':(r.aimDeg>0?'ซ้าย ':'ขวา ')+deg.toFixed(2)+'°')+'</b>ห่างหลุมด้านข้าง '+Math.abs(r.sideYards).toFixed(1)+' หลา'+(kind&&!ps?'<br><small>ท่านี้ต้องใช้พาวเวอร์ช็อต คิดแบบ 1 PS</small>':'')+(r.pct>100?'<br><small>ระยะเกินไม้ ต้องเปลี่ยนไม้หรือเพิ่มพาวเวอร์ช็อต</small>':'');
+  out.innerHTML='<b>'+r.yards.toFixed(1)+' หลา</b>'+r.pct.toFixed(1)+'%<b>'+(deg<.005?'เล็งตรง':(r.aimDeg>0?'ซ้าย ':'ขวา ')+deg.toFixed(2)+'°')+'</b>ห่างหลุมด้านข้าง '+Math.abs(r.sideYards).toFixed(1)+' หลา'+(kind&&!ps?'<br><small>ท่านี้ต้องใช้พาวเวอร์ช็อต คิดแบบ 1 PS</small>':'')+(r.pct>100?'<br><small>ระยะเกินไม้ ต้องเปลี่ยนไม้หรือเพิ่มพาวเวอร์ช็อต</small>':'');
 }
 function tilt(){
-  const t=n('t'), c=n('t2');
-  $('deg').textContent=(t>=0?'+':'')+t.toFixed(1)+'°';
-  $('deg2').textContent=(c>=0?'+':'')+c.toFixed(1)+'°'+(Math.abs(c)<.05?' เส้นตรง':'');
-  const bend=c*2.6, d='M -58 0 Q 0 '+(-bend)+' 58 0';
-  $('tilt').setAttribute('d',d);
+  const t=n('t');
+  $('deg').textContent=t.toFixed(1)+'°';
   $('tilt').setAttribute('transform','rotate('+t+')');
-  $('tiltShadow').setAttribute('d',d);
-  $('tiltShadow').setAttribute('transform','rotate('+t+') translate(0,'+(bend>=0?3:-3)+')');
 }
-function presetButtons(containerId,rangeId,otherUpdate,items){
-  items.forEach(([label,val])=>{
-    const b=document.createElement('button');b.type='button';b.textContent=label;
-    b.onclick=()=>{$(rangeId).value=val;tilt();otherUpdate&&otherUpdate();calc()};
-    $(containerId).append(b);
-  });
-}
-presetButtons('tiltPreset','t',null,[['-1° /',-5],['-0.2°',-1],['0°',0],['+0.2°',1],['+1° \\',5]]);
-presetButtons('curvePreset','t2',null,[['โค้งลง',-5],['-0.5°',-1],['เส้นตรง',0],['+0.5°',1],['โค้งขึ้น',5]]);
 
 // บันทึกและป้อนค่าอัตโนมัติ (ระยะหลุม, ความสูง, แรงลม)
 const SHOT_AUTO_KEY='pgshot_auto';
@@ -502,7 +459,7 @@ group('dir',['↖','↙','↘','↗']);
 document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='drive')setMax();
-  if(id==='t'||id==='t2'){tilt();if(id==='t')$('s').value=n('t').toFixed(2)}
+  if(id==='t'){tilt();$('s').value=(n('t')*.1).toFixed(2)}
   if(id==='d'||id==='h'||id==='w')saveShotAuto('บันทึกระยะ/ความสูง/ลมอัตโนมัติแล้ว');
   calc();
 });
@@ -819,7 +776,7 @@ function scan2(){
   const top=res.filter(r=>r[0]>=max*.95), d=top.reduce((t,r)=>t+r[1],0)/top.length;
   const o=top.reduce((a,r)=>Math.abs(r[1]-d)<Math.abs(a[1]-d)?r:a)[2];
   g.save();g.translate(m,m);g.rotate(d*Math.PI/180);g.strokeStyle='#ff2d55';g.lineWidth=1;g.beginPath();g.moveTo(-m,o);g.lineTo(m,o);g.stroke();g.restore();
-  $('t').value=d;tilt();say2('เอียง '+d.toFixed(1)+'° — ขยับแกน 2 ด้านล่างให้เส้นโค้งทับเส้นในเกมด้วย แล้วค่าสโลปจะถูกใส่ให้');
+  $('t').value=d;tilt();$('s').value=(n('t')*.1).toFixed(2);calc();
   say2('เอียง '+d.toFixed(1)+'° (เช็กว่าเส้นแดงทับเส้นในเกม)');
 }
 cv.onclick=e=>{
@@ -832,7 +789,7 @@ cv.onclick=e=>{
   persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'บันทึกอัตโนมัติแล้ว');
   scan2();
 };
-$('zero').onclick=()=>{$('t').value=0;$('t2').value=0;$('s').value=0;tilt();calc();say2('รีเซ็ตลูกเป็น 0 แล้ว')};
+$('zero').onclick=()=>{$('t').value=0;$('s').value=0;tilt();calc();say2('รีเซ็ตลูกเป็น 0 แล้ว')};
 $('reset2').onclick=()=>{if(lock2)return;f2=null;p2=[];if(bi.src){cv.hidden=false;full()}};
 
 // ปุ่มขยับและซูมกรอบ
