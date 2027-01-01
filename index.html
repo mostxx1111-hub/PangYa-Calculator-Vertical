@@ -329,7 +329,7 @@ window.PGEngine = (() => {
     pwr *= Math.sqrt(o.ground * 0.01);
     const pfShot = pwr, yaw = o.aim - o.curve * RAD20, spin = o.spin;
     let curve = o.curve + o.curveMiss;
-    const pitch = c.deg * Math.PI / 180 + (td4 ? 0 : spin * RAD4);
+    const pitch = c.deg * Math.PI / 180 + (td4 ? 0 : spin * RAD4) + o.vertical * Math.PI / 180;
     // พื้นเอียงที่ลูกฉายบนทิศที่เล็ง (Spike ได้ผลน้อยกว่า)
     curve -= (o.slopeX * Math.cos(o.aim) + o.slopeZ * Math.sin(o.aim)) * (isSpike ? SLOPE_SPIKE : K05);
     pwr *= Math.abs(curve) * 0.1 + 1;
@@ -454,7 +454,7 @@ window.PGEngine = (() => {
       ex: inp.ex, pwr: inp.pwr, ps: inp.ps, shot: inp.shot, ground: inp.ground || 100,
       spin: inp.spin / 30 /* + แบ็กสปิน, − ท็อปสปิน */, curve: inp.curve / 30, curveMiss: (inp.curveMiss || 0) / 30, aim: aim || 0, pct: pctStart || 1,
       windX: -inp.wind * Math.sin(wr), windZ: inp.wind * Math.cos(wr),
-      slopeX: -inp.slope * SLOPE_K, slopeZ: inp.slopeFwd || 0, trace: false
+      slopeX: -inp.slope * SLOPE_K, slopeZ: inp.slopeFwd || 0, vertical: inp.vertical || 0, trace: false
     };
     o.zone = inp.zone; // ลมโซนพิเศษจากแผนที่: f(x, y, z ของลูกเทียบจุดตี) → ลม [x, y, z] หรือ null = ใช้ลมหลุม
     return { o, st: { club: c, td } };
@@ -680,9 +680,10 @@ window.PGEngine = (() => {
   return { calculate, dunk, fineAim, withPower, cobraNear, MISS, BEAM, rangeOf, fullCarry, stats, fullPath, putt, puttScale, PUTT_V, CLUBS, SHOT };
 })();
 const pangyaAnswer=(input)=>{
-  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,ground:input.ground||100});
+  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,vertical:input.vertical||0,ground:input.ground||100});
   if(!r||!r.ok)return null;
-  return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range};
+  const apex=r.path&&r.path.length?Math.max(...r.path.map(p=>p[1])):null;
+  return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range,apex};
 };
 
 // ตัวช่วยดึง element และแปลงค่าตัวเลข
@@ -738,12 +739,12 @@ function calc(){
     pwr:n('cp'),ring:n('cr'),card:n('cc'),mascot:n('cm'),psCard:n('psc'),
     club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,
     ground:n('ground')||100,spin:n('spin'),curve:0,
-    slope:n('s'),slopeFwd:n('t2')*0.0026
+    slope:n('s'),slopeFwd:0,vertical:n('t2')
   });
   if(!r){out.textContent='คำนวณช็อตนี้ไม่ได้ ลองเปลี่ยนไม้ ท่าตี หรือ Power Shot (สปินต้องไม่เกิน 30)';return}
   $('max').value=Math.round(r.full);
   const deg=Math.abs(r.aimDeg);
-  out.innerHTML='<div style="font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:6px">'+sel.club+' • '+sel.shot+' • '+sel.ps+'</div><b>'+r.yards.toFixed(1)+' หลา</b>'+r.pct.toFixed(1)+'%<b>'+(deg<.005?'เล็งตรง':(r.aimDeg>0?'ซ้าย ':'ขวา ')+deg.toFixed(2)+'°')+'</b>ห่างหลุมด้านข้าง '+Math.abs(r.sideYards).toFixed(1)+' หลา'+(kind&&!ps?'<br><small>ท่านี้ต้องใช้พาวเวอร์ช็อต คิดแบบ 1 PS</small>':'')+(r.pct>100?'<br><small>ระยะเกินไม้ ต้องเปลี่ยนไม้หรือเพิ่มพาวเวอร์ช็อต</small>':'');
+  out.innerHTML='<div style="font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:6px">'+sel.club+' • '+sel.shot+' • '+sel.ps+'</div><b>'+r.yards.toFixed(1)+' หลา</b>'+r.pct.toFixed(1)+'%<b>'+(deg<.005?'เล็งตรง':(r.aimDeg>0?'ซ้าย ':'ขวา ')+deg.toFixed(2)+'°')+'</b>ห่างหลุมด้านข้าง '+Math.abs(r.sideYards).toFixed(1)+' หลา'+(r.apex!=null?'<br><small>จุดสูงสุดประมาณ '+r.apex.toFixed(1)+' ม.</small>':'')+(kind&&!ps?'<br><small>ท่านี้ต้องใช้พาวเวอร์ช็อต คิดแบบ 1 PS</small>':'')+(r.pct>100?'<br><small>ระยะเกินไม้ ต้องเปลี่ยนไม้หรือเพิ่มพาวเวอร์ช็อต</small>':'');
 }
 function tilt(){
   const t=n('t'), c=n('t2');
@@ -763,7 +764,7 @@ function presetButtons(containerId,rangeId,otherUpdate,items){
   });
 }
 presetButtons('tiltPreset','t',null,[['-1° /',-5],['-0.2°',-1],['0°',0],['+0.2°',1],['+1° \\',5]]);
-presetButtons('curvePreset','t2',()=>{$('s').value=(n('t2')*-.7825).toFixed(2)},[['โค้งลง',-5],['-0.5°',-1],['เส้นตรง',0],['+0.5°',1],['โค้งขึ้น',5]]);
+presetButtons('curvePreset','t2',null,[['โค้งลง',-5],['-0.5°',-1],['เส้นตรง',0],['+0.5°',1],['โค้งขึ้น',5]]);
 
 // บันทึกและป้อนค่าอัตโนมัติ (ระยะหลุม, ความสูง, แรงลม)
 const SHOT_AUTO_KEY='pgshot_auto';
@@ -804,7 +805,7 @@ group('dir',['↖','↙','↘','↗']);
 document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='drive')setMax();
-  if(id==='t'||id==='t2'){tilt();if(id==='t2')$('s').value=(n('t2')*-.7825).toFixed(2)}
+  if(id==='t'||id==='t2'){tilt();}
   if(id==='d'||id==='h'||id==='w')saveShotAuto('บันทึกระยะ/ความสูง/ลมอัตโนมัติแล้ว');
   calc();
 });
