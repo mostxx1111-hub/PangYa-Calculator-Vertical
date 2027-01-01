@@ -1104,10 +1104,13 @@ function scan2(){
   if(R<25){f2=null;p2=[];full();say2('กรอบเล็กเกินไป แตะจุดกลางลูก แล้วแตะขอบลูก');return}
   cv.width=cv.height=S;cv.full=false;cv.style.width='200px';cv.style.cursor=lock2?'not-allowed':'grab';cv.style.touchAction='none';
   g.drawImage(bi,f2.x*bi.width-R,f2.y*bi.height-R,2*R,2*R,0,0,S,S);
-  const D=g.getImageData(0,0,S,S).data,P=[];
+  const D=g.getImageData(0,0,S,S).data,P=[],GREEN=[];
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){
     const i=(y*S+x)*4;
-    if(Math.hypot(x-m,y-m)<m*.85&&D[i+1]>130&&D[i]<130&&D[i+1]-D[i]>60)P.push([x-m,y-m]);
+    const dx=x-m,dy=y-m,inside=Math.hypot(dx,dy)<m*.85;
+    if(!inside)continue;
+    const green=D[i+1]>130&&D[i+1]-D[i]>40&&(D[i+2]-D[i])>-20;
+    if(green){P.push([dx,dy]);GREEN.push([dx,dy])}
   }
   g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
   const res=[];
@@ -1122,8 +1125,52 @@ function scan2(){
   const top=res.filter(r=>r[0]>=max*.95), d=top.reduce((t,r)=>t+r[1],0)/top.length;
   const o=top.reduce((a,r)=>Math.abs(r[1]-d)<Math.abs(a[1]-d)?r:a)[2];
   g.save();g.translate(m,m);g.rotate(d*Math.PI/180);g.strokeStyle='#ff2d55';g.lineWidth=1;g.beginPath();g.moveTo(-m,o);g.lineTo(m,o);g.stroke();g.restore();
-  $('t').value=d;tilt();say2('เอียง '+d.toFixed(1)+'° — ขยับแกน 2 ด้านล่างให้เส้นโค้งทับเส้นในเกมด้วย แล้วค่าสโลปจะถูกใส่ให้');
-  say2('เอียง '+d.toFixed(1)+'° (เช็กว่าเส้นแดงทับเส้นในเกม)');
+  $('t').value=d;
+
+  // แยกเส้นโค้งสีเขียวบนลูก: หาจุดกึ่งกลางกองสีเขียวในแต่ละแนว x แล้วพอดีเส้นพาราโบลา
+  const bins=new Map();
+  for(const[x,y]of GREEN){
+    if(Math.abs(y)>m*.78)continue;
+    const b=Math.max(0,Math.min(15,Math.floor((x+m)/(2*m)*16)));
+    if(!bins.has(b))bins.set(b,[]);
+    bins.get(b).push(y);
+  }
+  let curveFit=null,sumX=0,sumX2=0,sumX3=0,sumX4=0,sumY=0,sumXY=0,sumX2Y=0,nc=0;
+  const points=[];
+  for(let b=0;b<16;b++){
+    if(!bins.has(b)||bins.get(b).length<3)continue;
+    const vals=bins.get(b).slice().sort((a,b)=>a-b);
+    const mid=vals[Math.floor(vals.length/2)];
+    const x=(b+.5)/16*2-1;
+    points.push([x,mid/m]);
+  }
+  for(const[x,y]of points){
+    nc++;sumX+=x;sumX2+=x*x;sumX3+=x*x*x;sumX4+=x*x*x*x;sumY+=y;sumXY+=x*y;sumX2Y+=x*x*y;
+  }
+  if(points.length>=7){
+    const A=[[nc,sumX,sumX2],[sumX,sumX2,sumX3],[sumX2,sumX3,sumX4]],B=[sumY,sumXY,sumX2Y];
+    const det=(M)=>M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1])-M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0])+M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);
+    const D=det(A);
+    if(Math.abs(D)>1e-8){
+      const replace=(M,col,v)=>M.map((row,i)=>row.map((q,j)=>j===col?v[i]:q));
+      const a=det(replace(A,0,B))/D,b=det(replace(A,1,B))/D,c=det(replace(A,2,B))/D;
+      if(Number.isFinite(a)&&Math.abs(a)<.35){
+        curveFit={a,b,c};
+        let t2=Math.round(Math.max(-15,Math.min(15,-a*22))*5)/5;
+        if(Math.abs(t2)<.25)t2=0;
+        $('t2').value=t2;
+        g.save();g.translate(m,m);g.strokeStyle='#00df73';g.lineWidth=2;g.beginPath();
+        for(let px=-m;px<=m;px+=2){
+          const x=px/m,py=(a*x*x+b*x+c)*m;
+          if(px===-m)g.moveTo(px,py);else g.lineTo(px,py);
+        }
+        g.stroke();g.restore();
+      }
+    }
+  }
+  tilt();
+  if(curveFit)say2('เอียง '+d.toFixed(1)+'° • โค้งขึ้น/ลง '+(n('t2')>=0?'+' :'')+n('t2').toFixed(1)+'°');
+  else say2('เอียง '+d.toFixed(1)+'° • ไม่พบเส้นโค้งสีเขียวของลูก');
 }
 cv.onclick=e=>{
   if(!cv.full||lock2)return;
