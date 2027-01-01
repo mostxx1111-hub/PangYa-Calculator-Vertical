@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>คำนวณช็อตปังย่า</title>
+<meta name="claude:search" content="เครื่องคำนวณช็อตเกมปังย่า (PangYa) ภาษาไทย เลือกไม้ ท่าตี พาวเวอร์ช็อต กรอกลม ความสูง สโลป และพื้นสนาม เพื่อประมาณพลังและจุดเล็ง สแกนลมและลูกเอียงจากภาพได้">
+<style>
+/* โทนสีกรม (Navy) รองรับทั้ง Light และ Dark mode */
+:root{
+  --bg:#e7ebf3;
+  --bg2:#dce3f0;
+  --card:#ffffff;
+  --card2:#f3f6fb;
+  --ink:#0f1f3d;
+  --line:#c2cbe0;
+  --go:#1d3d8f;
+  --go2:#16306f;
+  --accent:#c9a23b;
+  --on:#ffffff;
+  --muted:#51628c;
+  --shadow:0 1px 2px rgba(15,31,61,.06),0 8px 20px -12px rgba(15,31,61,.25);
+  box-sizing:border-box;
+  color-scheme:light;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#060c1c;
+    --bg2:#0a1430;
+    --card:#0f1b3a;
+    --card2:#13204a;
+    --ink:#e8edfb;
+    --line:#223464;
+    --go:#3b63d6;
+    --go2:#5f86ef;
+    --accent:#e4c876;
+    --on:#060c1c;
+    --muted:#91a3d6;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 24px -12px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+}
+:root[data-theme=dark]{
+  --bg:#060c1c;
+  --bg2:#0a1430;
+  --card:#0f1b3a;
+  --card2:#13204a;
+  --ink:#e8edfb;
+  --line:#223464;
+  --go:#3b63d6;
+  --go2:#5f86ef;
+  --accent:#e4c876;
+  --on:#060c1c;
+  --muted:#91a3d6;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 24px -12px rgba(0,0,0,.55);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;color:var(--ink);
+  font:15px/1.55 "Inter",system-ui,sans-serif;
+  background:
+    radial-gradient(1100px 500px at 15% -10%, color-mix(in srgb, var(--go) 18%, transparent), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 3%, transparent) 0 2px, transparent 2px 64px),
+    linear-gradient(180deg, var(--bg2), var(--bg) 40%);
+  background-attachment:fixed;
+  min-height:100%;
+}
+main{max-width:980px;margin:auto;padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
+section{
+  position:relative;overflow:hidden;
+  background:linear-gradient(180deg, var(--card), var(--card2));
+  border:1px solid var(--line);border-radius:16px;padding:18px 16px 16px;
+  box-shadow:var(--shadow);
+}
+section::before{
+  content:"";position:absolute;inset:0 0 auto 0;height:3px;
+  background:linear-gradient(90deg, transparent, var(--accent) 20%, var(--accent) 80%, transparent);
+  opacity:.85;
+}
+h1,h2{
+  margin:0 0 12px;font-size:1.05rem;font-weight:700;letter-spacing:.01em;
+  display:flex;align-items:center;gap:8px;color:var(--ink);
+  padding-bottom:10px;border-bottom:1px solid var(--line);
+}
+h1{
+  font-size:1.2rem;
+  background:linear-gradient(90deg, var(--ink), var(--accent) 140%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+h1::before,h2::before{content:"◆";font-size:.55em;color:var(--accent);flex:0 0 auto;text-shadow:0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)}
+.field-label{display:block;font-size:.78rem;font-weight:600;color:var(--muted);letter-spacing:.02em;margin:10px 0 6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.b{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+label{font-size:.8rem;color:var(--muted);font-weight:600;display:block}
+label input,label select{margin-top:4px}
+button,input,select{
+  font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);
+  border-radius:10px;padding:9px 10px;transition:background .15s,border-color .15s,color .15s,transform .05s,box-shadow .15s;
+}
+input:focus-visible,select:focus-visible,button:focus-visible{
+  outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+input,select{width:100%}
+input[type=range]{padding:0;accent-color:var(--go)}
+button{flex:1 0 48px;cursor:pointer;font-weight:600;background:var(--card2)}
+button:hover:not(:disabled){border-color:var(--go)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button[aria-pressed=true]{
+  background:linear-gradient(180deg, var(--go2), var(--go));color:var(--on);border-color:var(--accent);
+  box-shadow:0 4px 14px -6px color-mix(in srgb, var(--go) 70%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+output{
+  display:block;border:1px solid color-mix(in srgb, var(--accent) 35%, var(--line));border-radius:14px;padding:16px;margin-top:14px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--go) 7%, var(--card)), var(--card));
+  box-shadow:inset 0 1px 0 color-mix(in srgb, var(--accent) 20%, transparent);
+  position:relative;
+}
+output b{display:block;font-size:1.25rem;font-weight:800;color:var(--ink);letter-spacing:.01em}
+output b:first-of-type{
+  background:linear-gradient(90deg, var(--ink), var(--accent) 160%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+output b:nth-of-type(2){color:var(--go2)}
+svg{display:block;width:180px;margin:auto}
+.frame-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+.save-status{font-size:.78rem;color:var(--muted)}
+.toggle-pill{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);cursor:pointer;font-weight:600}
+.toggle-pill input{width:auto;accent-color:var(--go)}
+hr.div{border:none;border-top:1px solid var(--line);margin:14px 0}
+small{color:var(--muted)}
+details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
+.combined-preview{
+  position:relative;width:220px;height:220px;margin:10px auto 14px;
+  border:1px solid var(--line);border-radius:16px;background:var(--card);
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.combined-preview canvas{
+  position:absolute!important;inset:0;margin:auto!important;max-width:220px!important;
+  width:200px!important;height:200px!important;object-fit:contain;
+}
+.combined-preview #dial{z-index:2;opacity:.88}
+.combined-preview #ball{z-index:3;mix-blend-mode:normal}
+</style>
+</head>
+<body>
+<main>
+  <!-- ตั้งค่าตัวละคร -->
+  <section style="grid-column:1/-1">
+    <h2>ตั้งค่าตัวละคร</h2>
+    <div class="g" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
+      <label>Power<input id="cp" type="number" value="56"></label>
+      <label>Ring (หลา)<input id="cr" type="number" value="0"></label>
+      <label>Card (หลา)<input id="cc" type="number" value="4"></label>
+      <label>Mascot (หลา)<input id="cm" type="number" value="0"></label>
+      <label>การ์ด PS เสริม (หลา)<input id="psc" type="number" value="0"></label>
+      <label>Drive รวม (1W)<input id="drive" type="number" value="316"></label>
+    </div>
+  </section>
+
+  <!-- คำนวณช็อต -->
+  <section>
+    <h1>คำนวณช็อตปังย่า</h1>
+    <div class="g">
+      <label>ระยะไม้ที่เลือก<input id="max" type="number"></label>
+      <div style="display:flex;align-items:end">
+        <span id="clubNote" class="save-status">อ้างอิงจาก 1W (0 หลา)</span>
+      </div>
+    </div>
+    <span class="field-label">ไม้</span><div class="b" id="club"></div>
+    <span class="field-label">ท่าตี</span><div class="b" id="shot"></div>
+    <span class="field-label">Power Shot</span><div class="b" id="ps"></div>
+    <div class="g">
+      <label>ระยะถึงหลุม (หลา)<input id="d" type="number" step="0.01" value="230"></label>
+      <label>ความสูง (ม.) ลงใส่ลบ<input id="h" value="0"></label>
+      <label>แรงลม (ม.)<input id="w" type="number" min="0" value="1"></label>
+      <label>องศาลม (0–90)<input id="a" type="number" min="0" max="90" value="0"></label>
+    </div>
+    <span class="field-label">ลมพัดไปทาง</span><div class="b" id="dir"></div>
+    <div class="g">
+      <div><label>สโลป (บวก = เล็งซ้ายเพิ่ม)<input id="s" value="0"></label><button id="zero" type="button" style="width:100%;margin-top:4px">รีเซ็ตลูกเป็น 0</button></div>
+      <div><label>สปิน<input id="spin" type="number" value="0"></label><label style="display:block;margin-top:4px">พื้นสนาม (%)<input id="ground" type="number" value="100"></label></div>
+    </div>
+    <div class="frame-row">
+      <span id="autofillMsg" class="save-status" aria-live="polite">พร้อมบันทึกค่าอัตโนมัติ</span>
+      <button id="clearShotAuto" type="button" style="flex:0 0 auto;padding:4px 10px;font-size:.85rem">ล้างค่าที่จำไว้</button>
+    </div>
+    <output id="out" aria-live="polite"></output>
+  </section>
+
+  <!-- คอลัมน์สแกนภาพ -->
+  <div style="display:grid;gap:12px">
+    <section>
+      <h2>สแกนทิศลมจากภาพแคปจอ</h2>
+      <p>แคปเต็มจอ (PrtSc) แล้วกด Ctrl+V ที่หน้านี้ หรือเลือกไฟล์</p>
+      <input id="file" type="file" accept="image/*">
+      <div class="b">
+        <button id="reset" type="button">ตั้งกรอบวงลมใหม่</button>
+        <button id="saveFrame1" type="button">บันทึกกรอบนี้</button>
+        <button id="lockFrame1" type="button" aria-pressed="false">ล็อกกรอบถาวร</button>
+        <button id="resetDefault1" type="button">รีเซ็ตกรอบเดิม</button>
+      </div>
+      <div class="frame-row">
+        <label class="toggle-pill"><input id="autoSave1" type="checkbox" checked> บันทึกอัตโนมัติ</label>
+        <span id="saveMsg1" class="save-status" aria-live="polite"></span>
+      </div>
+      <div class="b" id="step1"></div>
+      <p id="hint" aria-live="polite">ยังไม่มีภาพ</p>
+      <canvas id="dial" hidden style="width:200px;display:block;margin:auto"></canvas>
+      <p id="windmsg" aria-live="polite"></p>
+      <p id="dmsg" aria-live="polite"></p>
+      <p id="hmsg" aria-live="polite"></p>
+      <div class="b" id="move1"></div>
+      <img id="shotimg" alt="ภาพแคปจอเกม" hidden style="max-width:100%;cursor:crosshair">
+    </section>
+
+    <section>
+      <h2>สแกนลูกเอียง</h2>
+      <input id="file2" type="file" accept="image/*">
+      <div class="b">
+        <button id="reset2" type="button">ตั้งกรอบลูกใหม่</button>
+        <button id="saveFrame2" type="button">บันทึกกรอบนี้</button>
+        <button id="lockFrame2" type="button" aria-pressed="false">ล็อกกรอบถาวร</button>
+        <button id="resetDefault2" type="button">รีเซ็ตกรอบเดิม</button>
+      </div>
+      <div class="frame-row">
+        <label class="toggle-pill"><input id="autoSave2" type="checkbox" checked> บันทึกอัตโนมัติ</label>
+        <span id="saveMsg2" class="save-status" aria-live="polite"></span>
+      </div>
+      <div class="b" id="step2"></div>
+      <p id="hint2" aria-live="polite">วางภาพด้วย Ctrl+V หรือเลือกไฟล์</p>
+      <div class="b" id="move2"></div>
+      <canvas id="ball" hidden style="display:block;margin:auto;max-width:100%"></canvas>
+      <svg viewBox="-60 -60 120 120" role="img" aria-label="เส้นแสดงความเอียงและความโค้ง">
+        <defs>
+          <radialGradient id="ballShade" cx="35%" cy="30%" r="80%">
+            <stop offset="0%" stop-color="color-mix(in srgb, var(--accent) 22%, var(--card))"/>
+            <stop offset="55%" stop-color="color-mix(in srgb, var(--go) 22%, var(--card))"/>
+            <stop offset="100%" stop-color="color-mix(in srgb, var(--ink) 35%, var(--card))"/>
+          </radialGradient>
+          <radialGradient id="blobA" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="color-mix(in srgb, var(--accent) 55%, transparent)"/>
+            <stop offset="100%" stop-color="transparent"/>
+          </radialGradient>
+          <radialGradient id="blobB" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="color-mix(in srgb, var(--go2) 55%, transparent)"/>
+            <stop offset="100%" stop-color="transparent"/>
+          </radialGradient>
+          <clipPath id="ballClip"><circle r="55"/></clipPath>
+        </defs>
+        <circle r="55" fill="url(#ballShade)" stroke="var(--line)"/>
+        <g clip-path="url(#ballClip)" opacity=".8">
+          <circle cx="-22" cy="-18" r="30" fill="url(#blobA)"/>
+          <circle cx="20" cy="15" r="34" fill="url(#blobB)"/>
+          <circle cx="12" cy="-28" r="18" fill="url(#blobA)" opacity=".7"/>
+          <circle cx="-18" cy="22" r="22" fill="url(#blobB)" opacity=".6"/>
+        </g>
+        <g clip-path="url(#ballClip)">
+          <path id="tilt" fill="none" stroke="var(--go)" stroke-width="4" stroke-linecap="round"/>
+          <path id="tiltShadow" fill="none" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round" opacity=".55"/>
+        </g>
+        <circle r="55" fill="none" stroke="var(--line)"/>
+      </svg>
+      <label>แกน 1: เอียงซ้าย/ขวา <span id="deg"></span><input id="t" type="range" min="-15" max="15" step="0.2" value="0"></label>
+      <div class="b" id="tiltPreset"></div>
+      <label>ลูกเอียงโค้งขึ้น/ลง <span id="deg2"></span><input id="t2" type="range" min="-15" max="15" step="0.2" value="0"></label>
+      <div class="b" id="curvePreset"></div>
+      <p>ขยับทั้งสองแกนให้เส้นทับเส้นในภาพ แกน 1 ใส่ค่าสโลปให้อัตโนมัติ ส่วนแกน 2 ช่วยให้เทียบรูปทรงง่ายขึ้นเท่านั้น ยังไม่มีผลต่อค่าที่คำนวณ</p>
+      <p><small>คำนวณด้วยตัวจำลองฟิสิกส์ SuperSS © 2021 Acrisio Fragoso Vieira Filho (สัญญา MIT)</small></p>
+    </section>
+  </div>
+</main>
+
+<script>
+/*
+XlabSnap uses parts made by others:
+
+1. engine.js - ball physics from "Smart Calculator App/smart_calculator.js", https://github.com/Acrisio-Filho/SuperSS-Dev
+MIT License, Copyright (c) 2021 Acrisio Fragoso Vieira Filho
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+*/
+const pangyaAnswer=(()=>{
+// Ball physics, ported from PangyaCalc's Engine.cs, itself from "Smart Calculator App/smart_calculator.js" in
+// https://github.com/Acrisio-Filho/SuperSS-Dev - Copyright (c) 2021 Acrisio Fragoso Vieira Filho, MIT License.
+const CLUBS = [['1W', 0, .55, 1.61, 236, 10, 230], ['2W', 0, .5, 1.41, 204, 13, 210], ['3W', 0, .45, 1.26, 176, 16, 190], ['2I', 1, .45, 1.07, 161, 20, 180], ['3I', 1, .45, .95, 149, 24, 170], ['4I', 1, .45, .83, 139, 28, 160], ['5I', 1, .45, .73, 131, 32, 150], ['6I', 1, .41, .67, 124, 36, 140], ['7I', 1, .36, .61, 118, 40, 130], ['8I', 1, .3, .57, 114, 44, 120], ['9I', 1, .25, .53, 110, 48, 110], ['PW', 2, .18, .49, 107, 52, 100], ['SW', 2, .17, .42, 93, 56, 80]].map(c => ({ name: c[0], type: c[1], rotSpin: c[2], rotCurve: c[3], factor: c[4], degree: c[5], base: c[6] }));
+const KINDS = ['Dunk', 'Tomahawk', 'Spike', 'Cobra'], GAUGES = ['', ' · 1 เกจ', ' · 2 เกจ', ' · 15y'];
+const STEP = .02, SPIN_DEG = .0698131695389748, CURVE_DEG = .349065847694874, MASS = .045926999, GRAVITY = 34.295295715332, SQRT08 = Math.sqrt(.8), RAD = Math.PI / 180, TICKS = 360;
+// shot: pwr, aux, psCard, club, kind, ps, distance, height, wind, degree, ground, spin, curve, slope
+const distClass = s => s.distance >= 58 ? 4 : s.distance < 10 ? 0 : s.distance < 15 ? 1 : s.distance < 28 ? 2 : 3;
+const total = s => s.aux + (s.ps >= 1 ? s.psCard : 0), psAdd = ps => [0, 10, 20, 15][ps];
+function range(s) {
+  const c = CLUBS[s.club], dc = distClass(s); let r = c.base + total(s) + psAdd(s.ps);
+  if (c.type === 0) r += (s.pwr - 15) * 2;
+  if (c.type === 2) { if (dc <= 2) r = 30 + (s.ps ? 30 : 0) + total(s); else if (dc === 3) r = 60 + (s.ps ? 20 : 0) + total(s); }
+  return r;
+}
+function power(s, spin01) {
+  const c = CLUBS[s.club], dc = distClass(s), t = total(s), p = psAdd(s.ps);
+  if (c.type === 0) return ((t + p + (s.pwr - 15) * 2) * 1.5 / c.base + 1) * c.factor;
+  if (c.type === 1) return (p / c.base + 1) * c.factor + t * c.factor * 1.3 / c.base;
+  const byDeg = .5 + .5 * (c.degree * RAD + spin01 * SPIN_DEG) / (56 * RAD);
+  if (dc <= 2) return byDeg * (52 + (s.ps ? 28 : 0)) + t * c.factor / c.base;
+  if (dc === 3) return byDeg * (80 + (s.ps ? 18 : 0)) + t * c.factor / c.base;
+  return (p / c.base + 1) * c.factor + t * c.factor / c.base;
+}
+const spinPower = s => (s.aux / 2 + (s.pwr - 15) + (s.ps ? s.psCard / 2 : 0)) / 170 + 1.5;
+class Sim {
+  constructor(s) { this.s = s; this.c = CLUBS[s.club]; this.dc = distClass(s); this.slopeX = -s.slope * (s.kind === 2 ? .308 : 1) * .00875; // a Spike feels less of the slope
+    const t = s.degree * RAD; this.wx = -s.wind * Math.sin(t); this.wz = s.wind * Math.cos(t); }
+  init(pct, mira) {
+    const s = this.s, c = this.c; this.spikeInit = this.spikeMed = this.cobraInit = -1; this.x = this.y = this.z = 0; this.count = 0; this.apexAt = -1;
+    const sp = s.spin / 30, cv = s.curve / 30, ground = s.ground || 100; let p = power(s, sp);
+    this.rangeShot = range(s); this.powerFactor = p; p *= Math.sqrt(pct); if (s.kind === 1 || s.kind === 2) p *= 1.3; p *= Math.sqrt(ground * .01); this.powerShot = p; this.pctSqrt = Math.sqrt(pct);
+    const a = mira - cv * CURVE_DEG, d = c.degree * RAD + (this.dc === 4 ? 0 : sp * SPIN_DEG); this.spin = sp; const curva = cv - this.slopeX * Math.cos(mira) * .5; p *= Math.abs(curva) * .1 + 1;
+    const f = Math.cos(d) * p; this.vx = -Math.sin(a) * f; this.vy = Math.sin(d) * p; this.vz = Math.cos(a) * f; this.rotCurve = curva * pct; this.rotSpin = this.dc === 4 ? spinPower(s) * pct * pct : 0;
+  }
+  setSpeed(v) { const l = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz), k = l ? v / l : 0; this.vx *= k; this.vy *= k; this.vz *= k; }
+  move(final) {
+    const k = this.s.kind; if (k === 2 && this.apexAt >= 0 && this.apexAt + 60 > this.count) return;
+    let fx = 0, fy = 0, fz = 0;
+    if (!(k === 2 && this.spikeInit < 0)) {
+      if (this.rotCurve) { const l = Math.sqrt(this.vx * this.vx + this.vz * this.vz); if (l) { let m = 1 / l; if (this.cobraInit < 0 || this.spikeInit < 0) m *= .75 * this.rotCurve * this.c.rotCurve; fx += -this.vz * m; fz += this.vx * m; } }
+      if (!(k === 3 && this.cobraInit < 0)) {
+        const w = k === 2 ? .01 : .02; fx += this.wx * w; fz += this.wz * w; fy -= GRAVITY * MASS; if (this.rotSpin) fy += this.c.rotSpin * 3 * this.rotSpin;
+        const d = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz) * .00008; fx -= this.vx * d; fy -= this.vy * d; fz -= this.vz * d;
+      }
+    }
+    const q = STEP / MASS; this.vx += fx * q; this.vy += fy * q; this.vz += fz * q; this.x += this.vx * final; this.y += this.vy * final; this.z += this.vz * final;
+  }
+  process(final) {
+    this.move(final); const k = this.s.kind, c = this.c;
+    if (k === 3 && this.cobraInit < 0) {
+      if (this.pctSqrt < SQRT08) this.pctSqrt = SQRT08; if (this.count === 0) { this.vy = 0; this.setSpeed(this.powerShot); }
+      if (Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z) >= (this.rangeShot * this.pctSqrt - 100) * 3.2) { const pm = c.type === 0 ? [74, 76, 80][this.s.club] : 0; this.cobraInit = this.count; this.setSpeed(pm * this.pctSqrt); this.rotSpin = 2.5; }
+    } else {
+      if (this.spikeInit < 0 && this.cobraInit < 0 && this.dc === 4) this.rotSpin -= (.5 - this.spin * .1) * STEP; else if ((k === 2 && this.spikeInit >= 0) || (k === 3 && this.cobraInit >= 0)) this.rotSpin -= STEP;
+      if (k === 2 && this.count === 0) { this.vy = 0; this.setSpeed(72.5 * this.pctSqrt * 2); this.rotSpin = 3.1; this.spikeInit = this.count; }
+      if (k === 2 && this.apexAt >= 0 && this.apexAt + 60 < this.count && this.spikeMed < 0) {
+        this.spikeMed = this.count;
+        if (c.type === 0) { const i = this.s.club, full = [344, 306, 273][i], q = this.powerFactor * this.pctSqrt < full ? full - this.powerFactor * this.pctSqrt : 0; this.vy = -[8, 10.3, 10.8][i] - q / [112, 105, 100][i] * [21.5, 20.5, 20.2][i]; }
+        const m = this.pctSqrt * 7; this.vx *= m; this.vy *= m; this.vz *= m; this.rotSpin = this.spin;
+      }
+    }
+    if (this.vy < 0 && this.apexAt < 0) this.apexAt = this.count; this.count++;
+  }
+}
+const DESVIO = .3125 / 1.5;
+function findPower(s, mira, start) {
+  const q = new Sim(s), alt = s.height * 1.094 * 3.2, dist = s.distance * 3.2; let pct = start || 1, feed = .00006, side = 0, n = 0;
+  do {
+    if (pct > 1.3) pct = 1.3; else if (pct < 0) pct = .1; q.init(pct, mira); let c = 0, b;
+    do { b = [q.x, q.y, q.z, q.vx, q.vy, q.vz, q.count, q.apexAt]; q.process(STEP); } while ((q.y > alt || q.apexAt === -1) && c++ < 3000);
+    const last = Math.abs((alt - b[1]) / (q.y - b[1])); [q.x, q.y, q.z, q.vx, q.vy, q.vz, q.count, q.apexAt] = b; q.process(STEP * last); // the original does not put the spin's turning back
+    const ret = Math.abs(dist - q.z) <= .05 ? 0 : dist - q.z; if (isNaN(ret)) return null;
+    if (ret === 0) return { power: pct, desvio: (q.x + Math.tan(mira) * dist) * DESVIO, range: range(s), alt, mira };
+    if ((pct === 1.3 && ret > 0) || (pct === .1 && ret < 0)) return null;
+    if (!side) side = ret < 0 ? -1 : 1; else if ((ret < 0 && side === 1) || (ret > 0 && side === -1)) feed *= .5;
+    pct += ret * feed;
+  } while (n++ < 1000);
+  return null;
+}
+function solve(s) { let f = findPower(s, 0, 1), prev, i = 0; if (!f) return null; do { prev = f; i++; f = findPower(s, Math.atan2(prev.desvio * 1.5, s.distance), prev.power); } while (i < 40 && f && Math.abs(prev.desvio - f.desvio) >= .0005); return f; }
+function land(s, f, pct) {
+  const q = new Sim(s); q.init(pct, f.mira); let n = 0, b; do { b = [q.x, q.y, q.z]; q.process(STEP); } while ((q.y > f.alt || q.apexAt === -1) && n++ < 3000);
+  const t = q.y === b[1] ? 0 : Math.max(0, Math.min(1, (f.alt - b[1]) / (q.y - b[1]))); return { long: (b[2] + (q.z - b[2]) * t) / 3.2 - s.distance, side: (b[0] + (q.x - b[0]) * t) / 3.2 };
+}
+function aimFor(s, f, pct) { const g = { ...f }; for (let i = 0; i < 60; i++) { const l = land(s, g, pct); if (!isFinite(l.side)) return f; if (Math.abs(l.side) < .0005) return g; g.desvio = (l.side + Math.tan(g.mira) * s.distance) / 1.5; g.mira = Math.atan2(g.desvio * 1.5, s.distance); } return f; }
+// the answer for one shot: yards on the bar, %, degrees to aim (+ right, - left), where the ball first lands; null when it cannot get there
+function answer(input) {
+  const s = { ...input }; if (s.kind && !s.ps) s.ps = 1; const pc = Math.abs(s.curve) === 45; if (pc) s.spin = 0; if (!(s.distance > 0) || (!pc && s.spin * s.spin + s.curve * s.curve > 900)) return null;
+  let f = solve(s); if (!f) return null; const up = Math.ceil(f.power * TICKS - 1e-9); let tick = 0, best = Infinity;
+  for (let k = up - 1; k <= up + 1; k++) { if (k < 1 || k > TICKS) continue; const e = Math.abs(land(s, f, k / TICKS).long); if (e < best) { best = e; tick = k; } } if (!tick) tick = up;
+  if (pc) f = aimFor(s, f, tick / TICKS); const l = land(s, f, tick / TICKS), side = -f.desvio * 1.5;
+  return { shot: s, power: f.power, full: f.range, yards: tick / TICKS * f.range, pct: tick / TICKS * 100, pb: -f.desvio / .2167, sideYards: side, aimDeg: Math.atan2(side, s.distance) / RAD, long: l.long, miss: Math.hypot(l.long, l.side) };
+}
+// every way to reach the hole, in PangyaCalc's order
+function options(hole, minDunk) {
+  const o = [], can = (k, t) => !((k >= 2 && t !== 0) || (k === 1 && t === 2)), add = (kind, club, ps, curve) => {
+    const s = { ...hole, kind, club, ps, ...(curve ? { curve, spin: 0 } : {}) }, f = solve(s), min = kind || curve ? .8 : hole.distance < 100 ? .1 : minDunk / 100; if (!f || f.power > 1 || f.power < min) return null;
+    return { kind, club, ps, curve: curve || 0, zoom: -f.desvio / .2167, name: CLUBS[club].name + ' ' + (curve ? (kind ? KINDS[kind] + ' ' : '') + 'P.Curve ' + (curve < 0 ? 'ซ้าย' : 'ขวา') : KINDS[kind]) + GAUGES[ps] };
+  };
+  for (let k = 0; k < 4; k++) for (let c = 0; c < 13; c++) if (can(k, CLUBS[c].type)) {
+    for (let p = k ? 1 : 0; p <= 2; p++) { const x = add(k, c, p); if (x) o.push(x); }
+    if (k || c === 0) for (let p = k ? 1 : 0; p <= 2; p++) o.push(...[-45, 45].map(v => add(k, c, p, v)).filter(Boolean).sort((a, b) => Math.abs(a.zoom) - Math.abs(b.zoom)));
+  }
+  return o;
+}
+const shotFor = (hole, o) => ({ ...hole, kind: o.kind, club: o.club, ps: o.ps, ...(o.curve ? { curve: o.curve, spin: 0 } : {}) });
+return answer;
+})();
+
+// ตัวช่วยดึง element และแปลงค่าตัวเลข
+const $=id=>document.getElementById(id), n=id=>Number($(id).value);
+
+// ตารางส่วนต่างระยะทุกไม้เทียบกับไม้ 1W (Drive)
+const CLUB_OFFSETS={
+  '1W':0,'2W':-20,'3W':-40,'2I':-132,'3I':-142,'4I':-152,
+  '5I':-162,'6I':-172,'7I':-182,'8I':-192,'9I':-202,'PW':-212,'SW':-232
+};
+const sel={club:'1W',shot:'Dunk',ps:'ปกติ',dir:'↙'};
+const psYd={'ปกติ':0,'1 PS':10,'2 PS':20,'+15y':15};
+const keys=['off','kd','kp','kh','ks','kn','kq'];
+const def={kq:0,kn:-.247,off:-1.16,kd:1.093,kp:1.18,kh:.394,ks:.1};
+
+// โหลดสูตรรายท่าตีจาก localStorage
+let store={};
+try{store=JSON.parse(localStorage.getItem('pg3')||'{}')}catch(e){}
+
+function group(id,list){
+  list.forEach(v=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=v;
+    b.onclick=()=>{
+      sel[id]=v;
+      mark();
+      if(id==='club')setMax();
+      calc();
+    };
+    $(id).append(b);
+  });
+}
+function mark(){
+  for(const id in sel){
+    [...$(id).children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===sel[id]));
+  }
+}
+function setMax(){
+  const off=CLUB_OFFSETS[sel.club]??0;
+  $('max').value=Math.max(1,Math.round(n('drive')+off));
+  $('clubNote').textContent='อ้างอิงจาก 1W ('+(off===0?'0':off)+' หลา)';
+}
+
+// คำนวณด้วยการจำลองวิถีลูก (SuperSS, MIT)
+function calc(){
+  const a=n('a'), up=/[↖↗]/.test(sel.dir), right=/[↗↘]/.test(sel.dir);
+  const degree=(up?(right?a:360-a):(right?180-a:180+a))%360;
+  const club=Object.keys(CLUB_OFFSETS).indexOf(sel.club), kind=['Dunk','Tomahawk','Spike','Cobra'].indexOf(sel.shot), ps=Object.keys(psYd).indexOf(sel.ps);
+  const out=$('out');
+  if(!($('w').value!==''&&$('h').value!==''&&n('d')>0)){out.textContent='กรอกตัวเลขให้ครบ และระยะต้องมากกว่า 0';return}
+  const r=pangyaAnswer({pwr:n('cp'),aux:n('drive')-200-2*n('cp'),psCard:n('psc'),club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,ground:n('ground')||100,spin:n('spin'),curve:0,slope:n('s')});
+  if(!r){out.textContent='คำนวณช็อตนี้ไม่ได้ ลองเปลี่ยนไม้ ท่าตี หรือ Power Shot (สปินต้องไม่เกิน 30)';return}
+  $('max').value=Math.round(r.full);
+  const deg=Math.abs(r.aimDeg);
+  out.innerHTML='<div style="font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:6px">'+sel.club+' • '+sel.shot+' • '+sel.ps+'</div><b>'+r.yards.toFixed(1)+' หลา</b>'+r.pct.toFixed(1)+'%<b>'+(deg<.005?'เล็งตรง':(r.aimDeg>0?'ซ้าย ':'ขวา ')+deg.toFixed(2)+'°')+'</b>ห่างหลุมด้านข้าง '+Math.abs(r.sideYards).toFixed(1)+' หลา'+(kind&&!ps?'<br><small>ท่านี้ต้องใช้พาวเวอร์ช็อต คิดแบบ 1 PS</small>':'')+(r.pct>100?'<br><small>ระยะเกินไม้ ต้องเปลี่ยนไม้หรือเพิ่มพาวเวอร์ช็อต</small>':'');
+}
+function tilt(){
+  const t=n('t'), c=n('t2');
+  $('deg').textContent=(t>=0?'+':'')+t.toFixed(1)+'°';
+  $('deg2').textContent=(c>=0?'+':'')+c.toFixed(1)+'°'+(Math.abs(c)<.05?' เส้นตรง':'');
+  const bend=c*2.6, d='M -58 0 Q 0 '+(-bend)+' 58 0';
+  $('tilt').setAttribute('d',d);
+  $('tilt').setAttribute('transform','rotate('+t+')');
+  $('tiltShadow').setAttribute('d',d);
+  $('tiltShadow').setAttribute('transform','rotate('+t+') translate(0,'+(bend>=0?3:-3)+')');
+}
+function presetButtons(containerId,rangeId,otherUpdate,items){
+  items.forEach(([label,val])=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;
+    b.onclick=()=>{$(rangeId).value=val;tilt();otherUpdate&&otherUpdate();calc()};
+    $(containerId).append(b);
+  });
+}
+presetButtons('tiltPreset','t',null,[['-1° /',-5],['-0.2°',-1],['0°',0],['+0.2°',1],['+1° \\',5]]);
+presetButtons('curvePreset','t2',()=>{$('s').value=(n('t2')*-.7825).toFixed(2)},[['โค้งลง',-5],['-0.5°',-1],['เส้นตรง',0],['+0.5°',1],['โค้งขึ้น',5]]);
+
+// บันทึกและป้อนค่าอัตโนมัติ (ระยะหลุม, ความสูง, แรงลม)
+const SHOT_AUTO_KEY='pgshot_auto';
+function saveShotAuto(msg){
+  const payload={d:$('d').value.trim(),h:$('h').value.trim(),w:$('w').value.trim(),updatedAt:Date.now()};
+  try{localStorage.setItem(SHOT_AUTO_KEY,JSON.stringify(payload))}catch(e){}
+  $('autofillMsg').textContent=msg||'บันทึกระยะ/ความสูง/ลมอัตโนมัติแล้ว';
+}
+function loadShotAuto(){
+  try{
+    const raw=localStorage.getItem(SHOT_AUTO_KEY);
+    if(!raw)return;
+    const saved=JSON.parse(raw);
+    if(!saved||typeof saved!=='object')return;
+    let count=0;
+    if(saved.d!==''&&Number.isFinite(Number(saved.d))){$('d').value=saved.d;count++}
+    if(saved.h!==''&&Number.isFinite(Number(saved.h))){$('h').value=saved.h;count++}
+    if(saved.w!==''&&Number.isFinite(Number(saved.w))){$('w').value=saved.w;count++}
+    if(count>0){
+      $('autofillMsg').textContent='ป้อนค่าอัตโนมัติจากที่บันทึกล่าสุดแล้ว';
+      if(saved.d)$('dmsg').textContent='กู้คืนระยะหลุมอัตโนมัติ: '+saved.d+' หลา';
+      if(saved.h)$('hmsg').textContent='กู้คืนความสูงอัตโนมัติ: '+saved.h+' ม.';
+      if(saved.w)$('windmsg').textContent='กู้คืนแรงลมอัตโนมัติ: '+saved.w+' ม.';
+    }
+  }catch(e){}
+}
+$('clearShotAuto').onclick=()=>{
+  try{localStorage.removeItem(SHOT_AUTO_KEY)}catch(e){}
+  $('autofillMsg').textContent='ล้างค่าที่จำไว้แล้ว';
+};
+
+// สร้างปุ่มกลุ่มต่างๆ
+group('club',Object.keys(CLUB_OFFSETS));
+group('shot',['Dunk','Tomahawk','Spike','Cobra']);
+group('ps',Object.keys(psYd));
+group('dir',['↖','↙','↘','↗']);
+
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='drive')setMax();
+  if(id==='t'||id==='t2'){tilt();if(id==='t2')$('s').value=(n('t2')*-.7825).toFixed(2)}
+  if(id==='d'||id==='h'||id==='w')saveShotAuto('บันทึกระยะ/ความสูง/ลมอัตโนมัติแล้ว');
+  calc();
+});
+
+// ระบบจำกรอบวงลมและลูกเอียง (บันทึกอัตโนมัติ + ล็อกกรอบถาวร + ระดับการขยับ 1px/5px/20px)
+const DEFAULT_FRAME1={x:1649/1920,y:793/1080,r:73/1920};
+const DEFAULT_FRAME2={x:314/1920,y:791/1080,r:56/1920};
+let pts=[], frame=null, f2=null, p2=[];
+let lock1=false, lock2=false, stepPx1=5, stepPx2=5;
+
+try{frame=JSON.parse(localStorage.getItem('pgframe2')||localStorage.getItem('pgframe')||'null')}catch(e){}
+try{f2=JSON.parse(localStorage.getItem('pgball2')||'null')}catch(e){}
+try{lock1=localStorage.getItem('pglock1')==='1'}catch(e){}
+try{lock2=localStorage.getItem('pglock2')==='1'}catch(e){}
+try{if(localStorage.getItem('pgauto1')==='0')$('autoSave1').checked=false}catch(e){}
+try{if(localStorage.getItem('pgauto2')==='0')$('autoSave2').checked=false}catch(e){}
+
+frame=frame||{...DEFAULT_FRAME1};
+f2=f2||{...DEFAULT_FRAME2};
+
+function formatFrameText(f){
+  return 'x='+(f.x*100).toFixed(1)+'%, y='+(f.y*100).toFixed(1)+'%, r='+(f.r*100).toFixed(1)+'%';
+}
+function persistFrame(key,f,autoChk,msgEl,label){
+  if(!f)return;
+  if(autoChk && !autoChk.checked){
+    msgEl.textContent='ปิดบันทึกอัตโนมัติอยู่ (กด "บันทึกกรอบนี้" เพื่อจำ)';
+    return;
+  }
+  try{localStorage.setItem(key,JSON.stringify(f))}catch(e){}
+  msgEl.textContent=(label||'บันทึกแล้ว')+': '+formatFrameText(f);
+}
+function syncLockUI(){
+  $('lockFrame1').setAttribute('aria-pressed',String(lock1));
+  $('lockFrame2').setAttribute('aria-pressed',String(lock2));
+  $('reset').disabled=lock1;
+  $('resetDefault1').disabled=lock1;
+  $('reset2').disabled=lock2;
+  $('resetDefault2').disabled=lock2;
+  $('saveMsg1').textContent=lock1?'ล็อกกรอบวงลมถาวรแล้ว':'พร้อมปรับกรอบวงลม';
+  $('saveMsg2').textContent=lock2?'ล็อกกรอบลูกเอียงถาวรแล้ว':'พร้อมปรับกรอบลูกเอียง';
+}
+function buildSteps(containerId, setter){
+  const opts=[['ละเอียด 1px',1],['กลาง 5px',5],['หยาบ 20px',20]];
+  opts.forEach(([label,px],idx)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=label;
+    b.setAttribute('aria-pressed',String(idx===1));
+    b.onclick=()=>{
+      setter(px);
+      [...$(containerId).children].forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===idx)));
+    };
+    $(containerId).append(b);
+  });
+}
+buildSteps('step1',px=>stepPx1=px);
+buildSteps('step2',px=>stepPx2=px);
+
+$('autoSave1').onchange=()=>{try{localStorage.setItem('pgauto1',$('autoSave1').checked?'1':'0')}catch(e){}};
+$('autoSave2').onchange=()=>{try{localStorage.setItem('pgauto2',$('autoSave2').checked?'1':'0')}catch(e){}};
+$('saveFrame1').onclick=()=>persistFrame('pgframe2',frame,null,$('saveMsg1'),'บันทึกกรอบวงลมแล้ว');
+$('saveFrame2').onclick=()=>persistFrame('pgball2',f2,null,$('saveMsg2'),'บันทึกกรอบลูกเอียงแล้ว');
+$('lockFrame1').onclick=()=>{lock1=!lock1;try{localStorage.setItem('pglock1',lock1?'1':'0')}catch(e){};syncLockUI()};
+$('lockFrame2').onclick=()=>{lock2=!lock2;try{localStorage.setItem('pglock2',lock2?'1':'0')}catch(e){};syncLockUI()};
+$('resetDefault1').onclick=()=>{
+  if(lock1)return;
+  frame={...DEFAULT_FRAME1};
+  try{localStorage.removeItem('pgframe2');localStorage.removeItem('pgframe')}catch(e){}
+  $('saveMsg1').textContent='รีเซ็ตกรอบวงลมเป็นค่าเริ่มต้นแล้ว';
+  if(img.src&&!img.hidden||!$('dial').hidden)scan();
+};
+$('resetDefault2').onclick=()=>{
+  if(lock2)return;
+  f2={...DEFAULT_FRAME2};
+  try{localStorage.removeItem('pgball2')}catch(e){}
+  $('saveMsg2').textContent='รีเซ็ตกรอบลูกเอียงเป็นค่าเริ่มต้นแล้ว';
+  if(bi.src)scan2();
+};
+
+// สแกนระยะ ความสูง และทิศลมจากภาพแคปจอ
+const img=$('shotimg'), say=t=>$('hint').textContent=t;
+const dnum={'1':'000011111111111111111111111111110000111100001111000011110000111100001111000011110000111100001111','3':'011111000111111001111110000011100111111001111100011111100000011100000111111111111111111011111100','2':'011111001111111011111110000011110000011000001110000111000111100001100000111111111111111111111111','5':'011111100111111001111110011000000111110001111110000011110000011100001111111111101111111011111000','4':'000011000001110000011100001111000011110001101100111011001100110011111111111111110000110000001100','8':'001111000111111001100110011001100110011000111100011111001110011011100111111001110111111000111100'};
+try{Object.assign(dnum,JSON.parse(localStorage.getItem('pgdnum')||'{}'))}catch(e){}
+let dsig=[], dpos=null;
+
+function findDist(){
+  const W=img.naturalWidth,H=Math.round(img.naturalHeight*.75),c=document.createElement('canvas');
+  c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(img,0,0);
+  const D=g.getImageData(0,0,W,H).data,red=i=>D[i*4]>170&&D[i*4+1]<90&&D[i*4+2]<120,seen=new Uint8Array(W*H),C=[];
+  for(let i=0;i<W*H;i++){
+    if(seen[i]||!red(i))continue;
+    const q=[i];seen[i]=1;let a=W,b=0,t=H,u=0;
+    while(q.length){
+      const p=q.pop(),x=p%W,y=(p-x)/W;
+      a=Math.min(a,x);b=Math.max(b,x);t=Math.min(t,y);u=Math.max(u,y);
+      for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){
+        const X=x+dx,Y=y+dy,j=Y*W+X;
+        if(X>=0&&X<W&&Y>=0&&Y<H&&!seen[j]&&red(j)){seen[j]=1;q.push(j)}
+      }
+    }
+    C.push({x:a,y:t,w:b-a+1,h:u-t+1});
+  }
+  const digit=o=>o.h>=10&&o.h<=16&&o.w>=4&&o.w<=12;
+  let found=null;
+  for(const p of C){
+    if(p.w>5||p.h>5)continue;
+    const row=C.filter(o=>digit(o)&&Math.abs(o.y+o.h-p.y-p.h)<=4).sort((m,k)=>m.x-k.x);
+    const left=[];let edge=p.x;
+    for(const o of row.filter(o=>o.x<p.x).reverse()){if(edge-o.x-o.w>6||left.length===3)break;left.unshift(o);edge=o.x}
+    const right=row.filter(o=>o.x>p.x&&o.x<p.x+24).slice(0,2);
+    if(left.length>=2&&right.length===2&&(!found||p.y>found.y))found={y:p.y,list:[...left,...right]};
+  }
+  dpos=found&&found.list[0];
+  return found&&found.list.map(o=>{
+    let s='';
+    for(let j=0;j<12;j++)for(let i=0;i<8;i++)s+=red((o.y+Math.floor((j+.5)*o.h/12))*W+o.x+Math.floor((i+.5)*o.w/8))?'1':'0';
+    return s;
+  });
+}
+function readDist(){
+  dsig=findDist()||[];
+  const t=dsig.map(s=>{const r=Object.keys(dnum).map(v=>[[...s].filter((c,i)=>c!==dnum[v][i]).length,v]).sort((x,y)=>x[0]-y[0]);return r[0][0]<=18&&r[1][0]-r[0][0]>=(r[0][0]<=10?5:10)?r[0][1]:'?'}).join('');
+  const ok=t.length>=4&&!t.includes('?');
+  if(ok){
+    $('d').value=t.slice(0,-2)+'.'+t.slice(-2);
+    $('dmsg').textContent='อ่านระยะหลุมได้ '+$('d').value+' หลา (เช็กเทียบกับภาพ)';
+    saveShotAuto('สแกนและบันทึกระยะหลุมอัตโนมัติแล้ว');
+  }else{
+    if(dsig.length){$('d').value='';$('h').value=''}
+    $('dmsg').textContent=dsig.length?'ยังอ่านระยะไม่ครบทุกเลข พิมพ์ในช่องระยะแล้วกด Enter เว็บจะจำไว้':'ไม่เจอตัวเลขระยะสีแดง กรุณาพิมพ์เอง';
+  }
+  readH();
+  calc();
+}
+$('d').addEventListener('change',()=>{
+  const v=Number($('d').value).toFixed(2).replace('.','');
+  saveShotAuto('บันทึกระยะหลุมอัตโนมัติแล้ว');
+  if(!dsig.length||v.length!==dsig.length)return;
+  dsig.forEach((s,i)=>dnum[v[i]]=s);
+  try{localStorage.setItem('pgdnum',JSON.stringify(dnum))}catch(e){}
+  $('dmsg').textContent='จำตัวเลขระยะแล้ว';
+});
+
+let hsig=[];
+const hnum={'6':'000111110111111101111000011110001111111011111111111001111110001111100111111001110111111100111110','8':'011111001111111011000111110001111100011001111110111111101100011111000111110001111111111101111100','0':'001111100111111011100111111001111110011111100111111001111110011111100111111001110111111000111100','7':'111111111111111100000110000001100001111000111100001111000011100001111000011110000111100001111000','9':'011111001111111011000111110001111100011111000111111111110111111100000110000001101111111011111000','5':'011111111111111111110000111100001111000011111110111111110000111100000111000001111111111111111110','3':'011111000111111000000110000001100001111001111100011111100000011100000111000001111111111011111100'};
+try{Object.assign(hnum,JSON.parse(localStorage.getItem('pghnum')||'{}'))}catch(e){}
+
+function findH(){
+  hsig=[];if(!dpos)return null;
+  const x0=Math.max(0,dpos.x-40),y0=Math.max(0,dpos.y-30),W=140,H=27,c=document.createElement('canvas');
+  c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(img,x0,y0,W,H,0,0,W,H);
+  const D=g.getImageData(0,0,W,H).data,on=(x,y)=>Math.min(D[(y*W+x)*4],D[(y*W+x)*4+1],D[(y*W+x)*4+2])>200,seen=new Set(),C=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(seen.has(y*W+x)||!on(x,y))continue;
+    const q=[[x,y]];seen.add(y*W+x);let a=x,b=x,t=y,u=y;
+    while(q.length){
+      const[px,py]=q.pop();a=Math.min(a,px);b=Math.max(b,px);t=Math.min(t,py);u=Math.max(u,py);
+      for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){
+        const X=px+i,Y=py+j;
+        if(X>=0&&X<W&&Y>=0&&Y<H&&!seen.has(Y*W+X)&&on(X,Y)){seen.add(Y*W+X);q.push([X,Y])}
+      }
+    }
+    C.push({x:a,y:t,w:b-a+1,h:u-t+1});
+  }
+  for(const p of C){
+    if(p.w>5||p.h>5)continue;
+    const row=C.filter(o=>o.h>=9&&o.h<=13&&o.w>=4&&o.w<=10&&Math.abs(o.y+o.h-p.y-p.h)<=2).sort((m,k)=>m.x-k.x);
+    const left=[];let edge=p.x;
+    for(const o of row.filter(o=>o.x<p.x).reverse()){if(edge-o.x-o.w>5||left.length===3)break;left.unshift(o);edge=o.x}
+    const right=row.filter(o=>o.x>p.x&&o.x<p.x+20).slice(0,2);
+    if(!left.length||right.length!==2)continue;
+    const f=left[0],neg=C.some(o=>o.h<=3&&o.w>=3&&o.w<=7&&f.x-o.x-o.w>=0&&f.x-o.x-o.w<=5&&o.y>f.y+2&&o.y<f.y+f.h-3);
+    hsig=[...left,...right].map(o=>{
+      let s='';
+      for(let j=0;j<12;j++)for(let i=0;i<8;i++)s+=on(o.x+Math.floor((i+.5)*o.w/8),o.y+Math.floor((j+.5)*o.h/12))?'1':'0';
+      return s;
+    });
+    return{neg};
+  }
+  return null;
+}
+function readH(){
+  const r=findH();
+  const t=hsig.map(s=>{const r=Object.keys(hnum).map(v=>[[...s].filter((c,i)=>c!==hnum[v][i]).length,v]).sort((x,y)=>x[0]-y[0]);return r[0][0]<=18&&r[1][0]-r[0][0]>=(r[0][0]<=10?5:10)?r[0][1]:'?'}).join('');
+  const ok=r&&!t.includes('?');
+  if(ok){
+    $('h').value=(r.neg?'-':'')+t.slice(0,-2)+'.'+t.slice(-2);
+    $('hmsg').textContent='อ่านความสูงได้ '+$('h').value+' ม. (เช็กเครื่องหมายลบด้วย)';
+    saveShotAuto('สแกนและบันทึกความสูงอัตโนมัติแล้ว');
+  }else{
+    $('hmsg').textContent='อ่านความสูงไม่ครบ พิมพ์ในช่องความสูงแล้วกด Enter';
+  }
+}
+$('h').addEventListener('change',()=>{
+  const v=Math.abs(Number($('h').value)).toFixed(2).replace('.','');
+  saveShotAuto('บันทึกความสูงอัตโนมัติแล้ว');
+  if(!hsig.length||v.length!==hsig.length)return;
+  hsig.forEach((s,i)=>hnum[v[i]]=s);
+  try{localStorage.setItem('pghnum',JSON.stringify(hnum))}catch(e){}
+  $('hmsg').textContent='จำตัวเลขความสูงแล้ว';
+});
+
+function show(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  const r=new FileReader();
+  r.onload=()=>{
+    img.onload=()=>{
+      pts=[];
+      readDist();
+      if(img.naturalWidth<800&&img.naturalHeight>img.naturalWidth*1.05){
+        const W=img.naturalWidth,H=img.naturalHeight,c=document.createElement('canvas');
+        c.width=W;c.height=H;
+        const g=c.getContext('2d',{willReadFrequently:true});
+        g.drawImage(img,0,0,W,H);
+        const D=g.getImageData(0,0,W,H).data;
+        let red={n:0,minX:W,maxX:0,minY:H,maxY:0};
+        let blue={n:0,minX:W,maxX:0,minY:H,maxY:0};
+        for(let y=0;y<H;y++){
+          for(let x=0;x<W;x++){
+            const i=(y*W+x)*4,R=D[i],G=D[i+1],B=D[i+2];
+            if(y<H*.52&&(R>150&&R-G>45&&R-B>45)){
+              red.n++;red.minX=Math.min(red.minX,x);red.maxX=Math.max(red.maxX,x);red.minY=Math.min(red.minY,y);red.maxY=Math.max(red.maxY,y);
+            }
+            if(y>H*.52&&(B>105&&B-R>20&&B-G>5)){
+              blue.n++;blue.minX=Math.min(blue.minX,x);blue.maxX=Math.max(blue.maxX,x);blue.minY=Math.min(blue.minY,y);blue.maxY=Math.max(blue.maxY,y);
+            }
+          }
+        }
+        if(red.n>20){
+          const cx=(red.minX+red.maxX)/2,cy=(red.minY+red.maxY)/2,rr=Math.min((red.maxX-red.minX)/2,(red.maxY-red.minY)/2)*1.05;
+          frame={x:cx/W,y:cy/H,r:rr/W};
+        }else{
+          frame={x:.5,y:.205,r:.40};
+        }
+        if(blue.n>20){
+          f2={x:.5,y:.740,r:.292};
+        }else{
+          f2={x:.5,y:.740,r:.40};
+        }
+        persistFrame('pgframe2',frame,$('autoSave1'),$('saveMsg1'),'ตรวจจับกรอบวงลมอัตโนมัติ');
+        persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'ตรวจจับกรอบลูกอัตโนมัติ');
+        say('ตรวจพบภาพครอปที่วางซ้อนกัน กำลังสแกนวงลมและลูกเอียง');
+        scan();
+        if(bi.src)scan2();
+      }else if(frame){
+        scan();
+      }else{
+        say('ครั้งแรก: แตะจุดกลางวงลม แล้วแตะขอบนอกของวง');
+      }
+    };
+    img.src=r.result;
+    img.hidden=false;
+  };
+  r.readAsDataURL(f);
+}
+function scan(){
+  const W=img.naturalWidth,H=img.naturalHeight,cx=frame.x*W,cy=frame.y*H,R=frame.r*W;
+  const c=$('dial');
+  if(!W||!H)return;
+  if(R<25){frame=null;pts=[];c.hidden=true;img.hidden=false;say('กรอบเล็กเกินไป แตะจุดกลางวงลม แล้วแตะขอบนอกของวง');return}
+  c.hidden=false;img.hidden=true;c.width=c.height=Math.round(2*R);
+  const g=c.getContext('2d');g.drawImage(img,cx-R,cy-R,2*R,2*R,0,0,c.width,c.height);
+  const D=g.getImageData(0,0,c.width,c.height).data,P=[],m=c.width/2;
+  for(let y=0;y<c.width;y++)for(let x=0;x<c.width;x++){
+    const i=(y*c.width+x)*4;
+    if(Math.hypot(x-m,y-m)<m*.75&&D[i+2]>110&&D[i+2]-D[i]>60)P.push([x,y]);
+  }
+  readNum(D,c.width);
+  if(P.length<m*m*.08){say('ไม่เจอลูกศร กด "ตั้งกรอบวงลมใหม่"');return}
+  const mx=P.reduce((t,p)=>t+p[0],0)/P.length,my=P.reduce((t,p)=>t+p[1],0)/P.length;
+  const Q=P.map(p=>[Math.round(p[0]-mx),Math.round(p[1]-my)]),key=(x,y)=>x*10000+y,S=new Set(Q.map(q=>key(...q)));
+  let best=0,deg=0;
+  for(let d=0;d<180;d++){
+    const sn=Math.sin(d*Math.PI/180),cs=Math.cos(d*Math.PI/180);let h=0;
+    for(const[x,y]of Q){const al=x*sn-y*cs,ac=x*cs+y*sn;if(S.has(key(Math.round(al*sn-ac*cs),Math.round(-al*cs-ac*sn))))h++}
+    if(h>best){best=h;deg=d}
+  }
+  if(best/Q.length<.75){say('อ่านลูกศรไม่ชัด ลองตั้งกรอบใหม่หรือกรอกองศาเอง');return}
+  let vx=Math.sin(deg*Math.PI/180),vy=-Math.cos(deg*Math.PI/180);
+  const T=Q.map(([x,y])=>[x*vx+y*vy,x*-vy+y*vx]),al=T.map(t=>t[0]),lo=Math.min(...al),hi=Math.max(...al),e=(hi-lo)*.15;
+  const width=f=>{const v=T.filter(t=>f(t[0])).map(t=>t[1]);return Math.max(...v)-Math.min(...v)};
+  if(width(v=>v>hi-e)>width(v=>v<lo+e)){vx=-vx;vy=-vy}
+  g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
+  g.strokeStyle='#ffd60a';g.beginPath();g.moveTo(m,m);g.lineTo(m+vx*m*.8,m+vy*m*.8);g.stroke();
+  setWind(vx,vy);
+}
+const rle=r=>r.split(',').map((c,i)=>String(i%2).repeat(c)).join('');
+let nums={'1':rle('79,1,46,2,46,2,45,2,30,1,14,2,29,4,13,1,29,5,43,5,46,2,6,18,22,2,6,19,21,2,6,3,5,3,6,3,20,2,6,3,6,2,7,2,20,2,6,3,6,2,7,2,20,2,6,3,6,2,7,2,20,2,3,1,2,3,6,2,7,2,20,2,6,3,6,2,7,2,20,2,6,3,6,2,7,2,20,2,6,3,6,2,7,2,20,2,6,3,6,2,7,2,16,1,3,2,6,3,6,2,7,2,14,3,3,1,8,1,8,1,7,1,12,5,41,5,41,4,44,1,239'),'2':rle('79,1,46,2,46,2,45,2,28,3,14,2,27,8,11,1,28,9,40,1,4,3,46,2,6,19,21,2,6,20,19,3,6,2,6,3,6,3,16,6,6,2,7,2,7,3,13,6,4,2,2,2,7,2,7,3,13,4,5,3,2,2,7,2,7,3,12,3,6,2,4,2,7,2,7,3,11,3,6,2,5,2,7,2,7,3,11,2,14,2,7,2,7,3,11,2,14,2,7,2,7,3,10,11,6,2,7,2,7,3,10,11,6,2,7,2,7,3,10,11,16,1,8,1,54,3,43,4,44,1,239'),'5':'000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000110000000000000000000000000000000000000000000000110000000000000000000000000000000000000000000001100000000000000000000000000000000000000000000011000000000000000000000000001111111111000000000010000000000000000000000000001111111111000000000000000000000000000000000000001100000000000000000000000000000000000000000000001100000000000000011111111111111111100000000000001111111100000000011111111111111111110000000000001111111111000000011000001111000000111000000000000000001111000010011000000111000000111000000000000000000011000100011000000111000000111000000000000000000001000100011000000111000000111000000000000000000001000000011000000111000000111000000000000000000001000000011000000111000000111000000000000000000001000000011000000111000000111000000000000000000011000000011000000111000000111000000000011111011111000000011000000111000000111000000000011111111110000000011000000111000000111000000000000111111000000000010000000010000000010000000010000000000000000000000000000000000000000000001111000000000000000000000000000000000000000000111100000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'}, sig=null;
+try{Object.assign(nums,JSON.parse(localStorage.getItem('pgnums')||'{}'))}catch(e){}
+
+function readNum(D,S){
+  const m=S/2;let t='';
+  for(let j=0;j<30;j++)for(let i=0;i<48;i++){
+    const x=Math.floor(m+m*(.2+.75*i/48)),y=Math.floor(m+m*(.4+.45*j/30)),k=(y*S+x)*4;
+    t+=Math.min(D[k],D[k+1],D[k+2])>215?'1':'0';
+  }
+  sig=t;
+  let best=null,diff=1e9;
+  for(const v in nums){let d=0;for(let i=0;i<t.length;i++)if(t[i]!==nums[v][i])d++;if(d<diff){diff=d;best=v}}
+  if(best&&diff<=20){
+    $('w').value=best;
+    $('windmsg').textContent='อ่านแรงลมได้ '+best+' ม. (เช็กเทียบกับภาพ)';
+    saveShotAuto('สแกนและบันทึกแรงลมอัตโนมัติแล้ว');
+  }else{
+    $('windmsg').textContent='ยังไม่รู้จักเลขนี้ พิมพ์ในช่องแรงลมหนึ่งครั้ง เว็บจะจำไว้';
+  }
+}
+$('w').addEventListener('change',()=>{
+  const v=$('w').value;
+  saveShotAuto('บันทึกแรงลมอัตโนมัติแล้ว');
+  if(!sig||!/^[1-9]$/.test(v))return;
+  nums[v]=sig;
+  try{localStorage.setItem('pgnums',JSON.stringify(nums))}catch(e){}
+  $('windmsg').textContent='จำเลข '+v+' แล้ว';
+});
+function setWind(x,y){
+  $('a').value=Math.round(Math.atan2(Math.abs(x),Math.abs(y))*180/Math.PI);
+  sel.dir=y<0?(x<0?'↖':'↗'):(x<0?'↙':'↘');
+  mark();calc();
+  try{localStorage.setItem('pgwind',JSON.stringify([$('a').value,sel.dir,$('spin').value]))}catch(e){}
+  say('อ่านได้: '+$('a').value+'° ทิศ '+sel.dir+' (ตรวจเทียบกับภาพ แล้วเช็กแรงลม)');
+}
+
+// สแกนลูกเอียง
+const cv=$('ball'), say2=t=>$('hint2').textContent=t, bi=new Image();
+function show2(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  const r=new FileReader();r.onload=()=>{bi.src=r.result};r.readAsDataURL(f);
+}
+bi.onload=()=>{p2=[];cv.hidden=false;if(f2)scan2();else full()};
+function full(){
+  cv.width=bi.width;cv.height=bi.height;cv.getContext('2d').drawImage(bi,0,0);
+  cv.full=true;cv.style.width='100%';cv.style.cursor='crosshair';cv.style.touchAction='auto';
+  say2('ครั้งแรก: แตะจุดกลางลูก แล้วแตะขอบลูก');
+}
+function scan2(){
+  const R=f2.r*bi.width,S=Math.round(2*R),m=S/2,g=cv.getContext('2d');
+  if(R<25){f2=null;p2=[];full();say2('กรอบเล็กเกินไป แตะจุดกลางลูก แล้วแตะขอบลูก');return}
+  cv.width=cv.height=S;cv.full=false;cv.style.width='200px';cv.style.cursor=lock2?'not-allowed':'grab';cv.style.touchAction='none';
+  g.drawImage(bi,f2.x*bi.width-R,f2.y*bi.height-R,2*R,2*R,0,0,S,S);
+  const D=g.getImageData(0,0,S,S).data,P=[];
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const i=(y*S+x)*4;
+    const r=D[i],g1=D[i+1],b=D[i+2];
+    const blueLine=b>105&&b-r>25&&b-g1>-5;
+    const greenLine=g1>130&&g1-r>25&&g1-b>-5;
+    if(Math.hypot(x-m,y-m)<m*.85&&(blueLine||greenLine))P.push([x-m,y-m]);
+  }
+  g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
+  const res=[];
+  for(let k=-100;k<=100;k++){
+    const d=k*.2,sn=Math.sin(d*Math.PI/180),cs=Math.cos(d*Math.PI/180),h={};
+    for(const[x,y]of P){const o=Math.round(y*cs-x*sn);(h[o]=h[o]||new Set()).add(Math.round(x*cs+y*sn))}
+    let c=0,at=0;for(const o in h)if(h[o].size>c){c=h[o].size;at=+o}
+    res.push([c,d,at]);
+  }
+  const max=Math.max(...res.map(r=>r[0]));
+  if(max<m){say2('ไม่เจอเส้น กด "ตั้งกรอบลูกใหม่" หรือเลื่อนแถบเอง');return}
+  const top=res.filter(r=>r[0]>=max*.95), d=top.reduce((t,r)=>t+r[1],0)/top.length;
+  const o=top.reduce((a,r)=>Math.abs(r[1]-d)<Math.abs(a[1]-d)?r:a)[2];
+  g.save();g.translate(m,m);g.rotate(d*Math.PI/180);g.strokeStyle='#ff2d55';g.lineWidth=1;g.beginPath();g.moveTo(-m,o);g.lineTo(m,o);g.stroke();g.restore();
+  $('t').value=d;tilt();say2('เอียง '+d.toFixed(1)+'° — ขยับแกน 2 ด้านล่างให้เส้นโค้งทับเส้นในเกมด้วย แล้วค่าสโลปจะถูกใส่ให้');
+  say2('เอียง '+d.toFixed(1)+'° (เช็กว่าเส้นแดงทับเส้นในเกม)');
+}
+cv.onclick=e=>{
+  if(!cv.full||lock2)return;
+  const b=cv.getBoundingClientRect(),k=cv.width/b.width;
+  p2.push([(e.clientX-b.left)*k,(e.clientY-b.top)*k]);
+  if(p2.length<2)return;
+  const[[x1,y1],[x2,y2]]=p2;p2=[];
+  f2={x:x1/bi.width,y:y1/bi.height,r:Math.hypot(x2-x1,y2-y1)/bi.width};
+  persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'บันทึกอัตโนมัติแล้ว');
+  scan2();
+};
+$('zero').onclick=()=>{$('t').value=0;$('t2').value=0;$('s').value=0;tilt();calc();say2('รีเซ็ตลูกเป็น 0 แล้ว')};
+$('reset2').onclick=()=>{if(lock2)return;f2=null;p2=[];if(bi.src){cv.hidden=false;full()}};
+
+// ปุ่มขยับและซูมกรอบ
+const moves={'◀':[-1,0,1],'▲':[0,-1,1],'▼':[0,1,1],'▶':[1,0,1],'ซูม −':[0,0,1.03],'ซูม +':[0,0,.97]};
+[
+  ['move1',()=>frame,img,'pgframe2',scan,()=>lock1,()=>stepPx1,$('autoSave1'),$('saveMsg1')],
+  ['move2',()=>f2,bi,'pgball2',scan2,()=>lock2,()=>stepPx2,$('autoSave2'),$('saveMsg2')]
+].forEach(([id,get,im,key,run,isLocked,getStep,autoChk,msgEl])=>{
+  for(const[t,[dx,dy,z]]of Object.entries(moves)){
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=t;
+    b.onclick=()=>{
+      if(isLocked())return;
+      const f=get(),step=getStep();
+      if(!f||!im.naturalWidth)return;
+      f.x+=dx*step/im.naturalWidth;
+      f.y+=dy*step/im.naturalHeight;
+      f.r*=z;
+      persistFrame(key,f,autoChk,msgEl,'บันทึกอัตโนมัติแล้ว');
+      run();
+    };
+    $(id).append(b);
+  }
+});
+
+// ลากกรอบวงลมและกรอบลูกเอียง
+let grab=null;
+const dl=$('dial');
+dl.style.cursor='grab';dl.style.touchAction='none';
+dl.onpointerdown=e=>{if(!frame||lock1)return;grab=[e.clientX,e.clientY];dl.setPointerCapture(e.pointerId);dl.style.cursor='grabbing'};
+dl.onpointermove=e=>{
+  if(!grab||!frame||lock1)return;
+  const k=2*frame.r*img.naturalWidth/dl.getBoundingClientRect().width;
+  frame.x-=(e.clientX-grab[0])*k/img.naturalWidth;
+  frame.y-=(e.clientY-grab[1])*k/img.naturalHeight;
+  grab=[e.clientX,e.clientY];scan();
+};
+dl.onpointerup=dl.onpointercancel=()=>{
+  if(!grab)return;grab=null;dl.style.cursor=lock1?'not-allowed':'grab';
+  persistFrame('pgframe2',frame,$('autoSave1'),$('saveMsg1'),'บันทึกอัตโนมัติแล้ว');
+};
+
+let grab2=null;
+cv.onpointerdown=e=>{if(!f2||cv.full||lock2)return;grab2=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'};
+cv.onpointermove=e=>{
+  if(!grab2||!f2||lock2)return;
+  const k=2*f2.r*bi.width/cv.getBoundingClientRect().width;
+  f2.x-=(e.clientX-grab2[0])*k/bi.width;
+  f2.y-=(e.clientY-grab2[1])*k/bi.height;
+  grab2=[e.clientX,e.clientY];scan2();
+};
+cv.onpointerup=cv.onpointercancel=()=>{
+  if(!grab2)return;grab2=null;cv.style.cursor=lock2?'not-allowed':'grab';
+  persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'บันทึกอัตโนมัติแล้ว');
+};
+
+// วางภาพด้วย Ctrl+V และเลือกไฟล์
+$('file').onchange=e=>show(e.target.files[0]);
+$('file2').onchange=e=>show2(e.target.files[0]);
+document.addEventListener('paste',e=>{
+  const i=[...e.clipboardData.items].find(x=>x.type.startsWith('image/'));
+  if(i){const f=i.getAsFile();show(f);show2(f)}
+});
+$('reset').onclick=()=>{
+  if(lock1)return;
+  img.hidden=!img.src;$('dial').hidden=true;frame=null;pts=[];
+  say('แตะจุดกลางวงลม แล้วแตะขอบนอกของวง');
+};
+img.onclick=e=>{
+  if(lock1)return;
+  const b=img.getBoundingClientRect(),k=img.naturalWidth/b.width;
+  pts.push([(e.clientX-b.left)*k,(e.clientY-b.top)*k]);
+  if(pts.length<2){say('ได้จุดกลางแล้ว ต่อไปแตะขอบนอกของวงแหวน');return}
+  const[[x1,y1],[x2,y2]]=pts;pts=[];
+  frame={x:x1/img.naturalWidth,y:y1/img.naturalHeight,r:Math.hypot(x2-x1,y2-y1)/img.naturalWidth};
+  persistFrame('pgframe2',frame,$('autoSave1'),$('saveMsg1'),'บันทึกอัตโนมัติแล้ว');
+  scan();
+};
+
+// จำองศาลม ทิศลม และสปิน
+function saveWind(){try{localStorage.setItem('pgwind',JSON.stringify([$('a').value,sel.dir,$('spin').value]))}catch(e){}}
+['a','spin'].forEach(k=>$(k).addEventListener('input',saveWind));
+$('dir').addEventListener('click',saveWind);
+
+// ตั้งค่าตัวละครและคำนวณ Drive รวม
+const ch=['cp','cr','cc','cm'];
+const drive=()=>{$('drive').value=200+2*n('cp')+n('cr')+n('cc')+n('cm');setMax();calc()};
+try{const v=JSON.parse(localStorage.getItem('pgchar')||'null');if(v)ch.forEach((k,i)=>$(k).value=v[i])}catch(e){}
+ch.forEach(k=>$(k).addEventListener('input',()=>{
+  drive();
+  try{localStorage.setItem('pgchar',JSON.stringify(ch.map(n)))}catch(e){}
+}));
+
+// เริ่มต้นระบบ
+try{const v=JSON.parse(localStorage.getItem('pgwind')||'null');if(v){$('a').value=v[0];sel.dir=v[1];$('spin').value=v[2]}}catch(e){}
+syncLockUI();
+mark();
+drive();
+loadShotAuto();
+calc();
+tilt();
+
+// แสดงวงลมและลูกเอียงซ้อนกันในกรอบเดียวแทนการแยกคนละแผง
+const combinedPreview=document.createElement('div');
+combinedPreview.id='combinedScanPreview';
+combinedPreview.className='combined-preview';
+$('hint2').after(combinedPreview);
+combinedPreview.append($('dial'),$('ball'));
+</script>
+</body>
+</html>
