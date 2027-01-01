@@ -1107,8 +1107,6 @@ function scan(){
   const T=Q.map(([x,y])=>[x*vx+y*vy,x*-vy+y*vx]),al=T.map(t=>t[0]),lo=Math.min(...al),hi=Math.max(...al),e=(hi-lo)*.15;
   const width=f=>{const v=T.filter(t=>f(t[0])).map(t=>t[1]);return Math.max(...v)-Math.min(...v)};
   if(width(v=>v>hi-e)>width(v=>v<lo+e)){vx=-vx;vy=-vy}
-  g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
-  g.strokeStyle='#ffd60a';g.beginPath();g.moveTo(m,m);g.lineTo(m+vx*m*.8,m+vy*m*.8);g.stroke();
   setWind(vx,vy);
 }
 const rle=r=>r.split(',').map((c,i)=>String(i%2).repeat(c)).join('');
@@ -1189,7 +1187,6 @@ function scan2(){
       if(green)GREEN.push([dx,dy]);
     }
   }
-  g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
   const res=[];
   for(let k=-100;k<=100;k++){
     const d=k*.2,sn=Math.sin(d*Math.PI/180),cs=Math.cos(d*Math.PI/180),h={};
@@ -1201,7 +1198,6 @@ function scan2(){
   if(max<m){say2('ไม่เจอเส้น กด "ตั้งกรอบลูกใหม่" หรือเลื่อนแถบเอง');return}
   const top=res.filter(r=>r[0]>=max*.95), d=top.reduce((t,r)=>t+r[1],0)/top.length;
   const o=top.reduce((a,r)=>Math.abs(r[1]-d)<Math.abs(a[1]-d)?r:a)[2];
-  g.save();g.translate(m,m);g.rotate(d*Math.PI/180);g.strokeStyle='#ff2d55';g.lineWidth=1;g.beginPath();g.moveTo(-m,o);g.lineTo(m,o);g.stroke();g.restore();
   $('t').value=d;
 
   // แยกเส้นโค้งสีเขียวบนลูก: หาจุดกึ่งกลางกองสีเขียวในแต่ละแนว x แล้วพอดีเส้นพาราโบลา
