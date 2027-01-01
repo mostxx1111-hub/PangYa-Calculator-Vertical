@@ -134,6 +134,17 @@ svg{display:block;width:180px;margin:auto}
 hr.div{border:none;border-top:1px solid var(--line);margin:14px 0}
 small{color:var(--muted)}
 details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
+.combined-scan-preview{
+  position:relative;width:220px;height:220px;margin:10px auto 14px;
+  border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.combined-scan-preview canvas{
+  position:absolute!important;inset:0;margin:auto!important;
+  width:200px!important;height:200px!important;max-width:200px!important;
+}
+.combined-scan-preview #dial{z-index:2;opacity:.78}
+.combined-scan-preview #ball{z-index:3}
 </style>
 </head>
 <body>
@@ -1013,7 +1024,57 @@ function show(f){
   if(!f||!f.type.startsWith('image/'))return;
   const r=new FileReader();
   r.onload=()=>{
-    img.onload=()=>{pts=[];readDist();if(img.naturalWidth<800)say('ภาพครอป: อ่านเฉพาะระยะกับความสูง');else if(frame)scan();else say('ครั้งแรก: แตะจุดกลางวงลม แล้วแตะขอบนอกของวง')};
+    img.onload=()=>{
+      pts=[];
+      readDist();
+      if(img.naturalWidth<800&&img.naturalHeight>img.naturalWidth*.7){
+        frame={x:.5,y:.5,r:.46};
+        f2={x:.5,y:.5,r:.46};
+        const c=document.createElement('canvas');
+        c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const q=c.getContext('2d',{willReadFrequently:true});
+        q.drawImage(img,0,0);
+        const D=q.getImageData(0,0,c.width,c.height).data,bins=new Map();
+        for(let y=Math.floor(c.height*.55);y<c.height*.95;y++){
+          for(let x=Math.floor(c.width*.18);x<c.width*.82;x++){
+            const k=(y*c.width+x)*4,r=D[k],g=D[k+1],b=D[k+2];
+            if(g>100&&g-r>30&&g-b>-10){
+              const bx=Math.floor((x/c.width)*12);
+              if(!bins.has(bx))bins.set(bx,[]);
+              bins.get(bx).push((y/c.height-.5)*2);
+            }
+          }
+        }
+        const pts=[];
+        for(let bx=0;bx<12;bx++){
+          const v=bins.get(bx);
+          if(!v||v.length<4)continue;
+          v.sort((a,b)=>a-b);
+          pts.push([(bx+.5)/6-1,v[Math.floor(v.length/2)]]);
+        }
+        if(pts.length>=5){
+          const left=pts.filter(p=>p[0]<-.25).map(p=>p[1]);
+          const right=pts.filter(p=>p[0]> .25).map(p=>p[1]);
+          const center=pts.filter(p=>Math.abs(p[0])<.16).map(p=>p[1]);
+          if(left.length&&right.length&&center.length){
+            const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+            const edge=(avg(left)+avg(right))/2,mid=avg(center);
+            let v=Math.round(Math.max(-15,Math.min(15,(mid-edge)*100))*5)/5;
+            if(Math.abs(v)<.25)v=0;
+            $('t2').value=v;tilt();
+          }
+        }
+        persistFrame('pgframe2',frame,$('autoSave1'),$('saveMsg1'),'สแกนรวมกรอบวงลม');
+        persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'สแกนรวมกรอบลูก');
+        say('ภาพถ่ายรวม: สแกนวงลมและลูกในกรอบเดียว');
+        scan();
+        if(bi.src)scan2();
+      }else if(frame){
+        scan();
+      }else{
+        say('ครั้งแรก: แตะจุดกลางวงลม แล้วแตะขอบนอกของวง');
+      }
+    };
     img.src=r.result;
     img.hidden=false;
   };
@@ -1093,7 +1154,18 @@ function show2(f){
   if(!f||!f.type.startsWith('image/'))return;
   const r=new FileReader();r.onload=()=>{bi.src=r.result};r.readAsDataURL(f);
 }
-bi.onload=()=>{if(bi.width<800)return;p2=[];cv.hidden=false;f2?scan2():full()};
+bi.onload=()=>{
+  p2=[];
+  cv.hidden=false;
+  if(f2)scan2();
+  else if(bi.width<800&&bi.height>bi.width*.7){
+    f2={x:.5,y:.5,r:.46};
+    persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'สแกนรวมกรอบลูก');
+    scan2();
+  }else{
+    full();
+  }
+};
 function full(){
   cv.width=bi.width;cv.height=bi.height;cv.getContext('2d').drawImage(bi,0,0);
   cv.full=true;cv.style.width='100%';cv.style.cursor='crosshair';cv.style.touchAction='auto';
@@ -1109,8 +1181,13 @@ function scan2(){
     const i=(y*S+x)*4;
     const dx=x-m,dy=y-m,inside=Math.hypot(dx,dy)<m*.85;
     if(!inside)continue;
-    const green=D[i+1]>130&&D[i+1]-D[i]>40&&(D[i+2]-D[i])>-20;
-    if(green){P.push([dx,dy]);GREEN.push([dx,dy])}
+    const r=D[i],g1=D[i+1],b=D[i+2];
+    const green=g1>85&&g1-r>24&&g1-b>-20;
+    const cyan=b>100&&g1>100&&b-r>25&&g1-r>18;
+    if(green||cyan){
+      P.push([dx,dy]);
+      if(green)GREEN.push([dx,dy]);
+    }
   }
   g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
   const res=[];
@@ -1285,6 +1362,13 @@ drive();
 loadShotAuto();
 calc();
 tilt();
+
+// วางผลสแกนลมกับลูกเอียงทับกันในกรอบเดียวจากภาพเดียว
+const combinedPreview=document.createElement('div');
+combinedPreview.className='combined-scan-preview';
+combinedPreview.id='combinedScanPreview';
+$('hint2').after(combinedPreview);
+combinedPreview.append($('dial'),$('ball'));
 </script>
 </body>
 </html>
