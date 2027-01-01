@@ -134,17 +134,6 @@ svg{display:block;width:180px;margin:auto}
 hr.div{border:none;border-top:1px solid var(--line);margin:14px 0}
 small{color:var(--muted)}
 details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
-.combined-preview{
-  position:relative;width:220px;height:220px;margin:10px auto 14px;
-  border:1px solid var(--line);border-radius:16px;background:var(--card);
-  box-shadow:var(--shadow);overflow:hidden;
-}
-.combined-preview canvas{
-  position:absolute!important;inset:0;margin:auto!important;max-width:220px!important;
-  width:200px!important;height:200px!important;object-fit:contain;
-}
-.combined-preview #dial{z-index:2;opacity:.88}
-.combined-preview #ball{z-index:3;mix-blend-mode:normal}
 </style>
 </head>
 <body>
@@ -269,7 +258,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
       <div class="b" id="tiltPreset"></div>
       <label>ลูกเอียงโค้งขึ้น/ลง <span id="deg2"></span><input id="t2" type="range" min="-15" max="15" step="0.2" value="0"></label>
       <div class="b" id="curvePreset"></div>
-      <p>ขยับทั้งสองแกนให้เส้นทับเส้นในภาพ แกน 1 ใส่ค่าสโลปให้อัตโนมัติ ส่วนแกน 2 ช่วยให้เทียบรูปทรงง่ายขึ้นเท่านั้น ยังไม่มีผลต่อค่าที่คำนวณ</p>
+      <p>ขยับแกนให้เส้นทับเส้นลูกในภาพ แกน 1 ใส่ค่าสโลปให้อัตโนมัติ ส่วนแกน 2 ใส่ค่าสูงต่ำโค้งขึ้นลงในการคำนวณช็อต</p>
       <p><small>คำนวณด้วยตัวจำลองฟิสิกส์ SuperSS © 2021 Acrisio Fragoso Vieira Filho (สัญญา MIT)</small></p>
     </section>
   </div>
@@ -289,115 +278,412 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 */
-const pangyaAnswer=(()=>{
-// Ball physics, ported from PangyaCalc's Engine.cs, itself from "Smart Calculator App/smart_calculator.js" in
-// https://github.com/Acrisio-Filho/SuperSS-Dev - Copyright (c) 2021 Acrisio Fragoso Vieira Filho, MIT License.
-const CLUBS = [['1W', 0, .55, 1.61, 236, 10, 230], ['2W', 0, .5, 1.41, 204, 13, 210], ['3W', 0, .45, 1.26, 176, 16, 190], ['2I', 1, .45, 1.07, 161, 20, 180], ['3I', 1, .45, .95, 149, 24, 170], ['4I', 1, .45, .83, 139, 28, 160], ['5I', 1, .45, .73, 131, 32, 150], ['6I', 1, .41, .67, 124, 36, 140], ['7I', 1, .36, .61, 118, 40, 130], ['8I', 1, .3, .57, 114, 44, 120], ['9I', 1, .25, .53, 110, 48, 110], ['PW', 2, .18, .49, 107, 52, 100], ['SW', 2, .17, .42, 93, 56, 80]].map(c => ({ name: c[0], type: c[1], rotSpin: c[2], rotCurve: c[3], factor: c[4], degree: c[5], base: c[6] }));
-const KINDS = ['Dunk', 'Tomahawk', 'Spike', 'Cobra'], GAUGES = ['', ' · 1 เกจ', ' · 2 เกจ', ' · 15y'];
-const STEP = .02, SPIN_DEG = .0698131695389748, CURVE_DEG = .349065847694874, MASS = .045926999, GRAVITY = 34.295295715332, SQRT08 = Math.sqrt(.8), RAD = Math.PI / 180, TICKS = 360;
-// shot: pwr, aux, psCard, club, kind, ps, distance, height, wind, degree, ground, spin, curve, slope
-const distClass = s => s.distance >= 58 ? 4 : s.distance < 10 ? 0 : s.distance < 15 ? 1 : s.distance < 28 ? 2 : 3;
-const total = s => s.aux + (s.ps >= 1 ? s.psCard : 0), psAdd = ps => [0, 10, 20, 15][ps];
-function range(s) {
-  const c = CLUBS[s.club], dc = distClass(s); let r = c.base + total(s) + psAdd(s.ps);
-  if (c.type === 0) r += (s.pwr - 15) * 2;
-  if (c.type === 2) { if (dc <= 2) r = 30 + (s.ps ? 30 : 0) + total(s); else if (dc === 3) r = 60 + (s.ps ? 20 : 0) + total(s); }
-  return r;
-}
-function power(s, spin01) {
-  const c = CLUBS[s.club], dc = distClass(s), t = total(s), p = psAdd(s.ps);
-  if (c.type === 0) return ((t + p + (s.pwr - 15) * 2) * 1.5 / c.base + 1) * c.factor;
-  if (c.type === 1) return (p / c.base + 1) * c.factor + t * c.factor * 1.3 / c.base;
-  const byDeg = .5 + .5 * (c.degree * RAD + spin01 * SPIN_DEG) / (56 * RAD);
-  if (dc <= 2) return byDeg * (52 + (s.ps ? 28 : 0)) + t * c.factor / c.base;
-  if (dc === 3) return byDeg * (80 + (s.ps ? 18 : 0)) + t * c.factor / c.base;
-  return (p / c.base + 1) * c.factor + t * c.factor / c.base;
-}
-const spinPower = s => (s.aux / 2 + (s.pwr - 15) + (s.ps ? s.psCard / 2 : 0)) / 170 + 1.5;
-class Sim {
-  constructor(s) { this.s = s; this.c = CLUBS[s.club]; this.dc = distClass(s); this.slopeX = -s.slope * (s.kind === 2 ? .308 : 1) * .00875; // a Spike feels less of the slope
-    const t = s.degree * RAD; this.wx = -s.wind * Math.sin(t); this.wz = s.wind * Math.cos(t); }
-  init(pct, mira) {
-    const s = this.s, c = this.c; this.spikeInit = this.spikeMed = this.cobraInit = -1; this.x = this.y = this.z = 0; this.count = 0; this.apexAt = -1;
-    const sp = s.spin / 30, cv = s.curve / 30, ground = s.ground || 100; let p = power(s, sp);
-    this.rangeShot = range(s); this.powerFactor = p; p *= Math.sqrt(pct); if (s.kind === 1 || s.kind === 2) p *= 1.3; p *= Math.sqrt(ground * .01); this.powerShot = p; this.pctSqrt = Math.sqrt(pct);
-    const a = mira - cv * CURVE_DEG, d = c.degree * RAD + (this.dc === 4 ? 0 : sp * SPIN_DEG); this.spin = sp; const curva = cv - this.slopeX * Math.cos(mira) * .5; p *= Math.abs(curva) * .1 + 1;
-    const f = Math.cos(d) * p; this.vx = -Math.sin(a) * f; this.vy = Math.sin(d) * p; this.vz = Math.cos(a) * f; this.rotCurve = curva * pct; this.rotSpin = this.dc === 4 ? spinPower(s) * pct * pct : 0;
+window.PGEngine = (() => {
+  const SCALE_TO_YARD = 0.3125 / 1.5, STEP = 0.02, GRAV = 34.295295715332, MAGNUS = 0.00008, MASS = 0.045926999;
+  const K_CURVE = 0.75, K_LIFT = 3, K01 = 0.1, K05 = 0.5, RAD20 = 0.349065847694874, RAD4 = 0.0698131695389748;
+  const SPIKE_WIND = 0.01, SLOPE_K = 0.00875, SLOPE_SPIKE = 0.15, YARDS_TO_PB = 0.2167;
+  const SECANT_N = 12, SECANT_ILL = 40, SECANT_STEP = 0.002, SECANT_OK = 1.05;
+  const SHOT = { DUNK: 0, TOMAHAWK: 1, SPIKE: 2, COBRA: 3 }, WOOD = 0, IRON = 1, PW = 2;
+  // name, type, rotation_spin, rotation_curve, power_factor, degree, power_base
+  const CLUBS = [
+    ["1W", WOOD, .55, 1.61, 236, 10, 230], ["2W", WOOD, .50, 1.41, 204, 13, 210], ["3W", WOOD, .45, 1.26, 176, 16, 190],
+    ["2I", IRON, .45, 1.07, 161, 20, 180], ["3I", IRON, .45, .95, 149, 24, 170], ["4I", IRON, .45, .83, 139, 28, 160],
+    ["5I", IRON, .45, .73, 131, 32, 150], ["6I", IRON, .41, .67, 124, 36, 140], ["7I", IRON, .36, .61, 118, 40, 130],
+    ["8I", IRON, .30, .57, 114, 44, 120], ["9I", IRON, .25, .53, 110, 48, 110], ["PW", PW, .18, .49, 107, 52, 100],
+    ["SW", PW, .17, .42, 93, 56, 80]
+  ].map(([name, type, rs, rc, pf, deg, pb]) => ({ name, type, rs, rc, pf, deg, pb }));
+  const COBRA_PM = { 230: 74, 210: 76, 190: 80 };
+  const SPIKE_P = { 230: [344, 112, 21.5, -8], 210: [306, 105, 20.5, -10.3], 190: [273, 100, 20.2, -10.8] };
+  const psBonus = ps => ({ 1: 10, 2: 20, 3: 15 })[ps] || 0;
+  const typeDist = d => d >= 58 ? 4 : d < 10 ? 0 : d < 15 ? 1 : d < 28 ? 2 : 3;
+  const extraTotal = (ex, ps) => ex.ring + ex.mascot + ex.card + (ps ? ex.psCard : 0);
+
+  function clubPower(c, td, ex, pwr, ps, spin) {
+    const ext = extraTotal(ex, ps), f = psBonus(ps);
+    if (c.type === WOOD) return ((ext + f + (pwr - 15) * 2) * 1.5 / c.pb + 1) * c.pf;
+    if (c.type === IRON) return (f / c.pb + 1) * c.pf + ext * c.pf * 1.3 / c.pb;
+    const byDeg = 0.5 + (0.5 * (c.deg * Math.PI / 180 + spin * RAD4)) / (56 / 180 * Math.PI);
+    if (td <= 2) return byDeg * (52 + (ps ? 28 : 0)) + ext * c.pf / c.pb;
+    if (td === 3) return byDeg * (80 + (ps ? 18 : 0)) + ext * c.pf / c.pb;
+    return (f / c.pb + 1) * c.pf + ext * c.pf / c.pb;
   }
-  setSpeed(v) { const l = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz), k = l ? v / l : 0; this.vx *= k; this.vy *= k; this.vz *= k; }
-  move(final) {
-    const k = this.s.kind; if (k === 2 && this.apexAt >= 0 && this.apexAt + 60 > this.count) return;
-    let fx = 0, fy = 0, fz = 0;
-    if (!(k === 2 && this.spikeInit < 0)) {
-      if (this.rotCurve) { const l = Math.sqrt(this.vx * this.vx + this.vz * this.vz); if (l) { let m = 1 / l; if (this.cobraInit < 0 || this.spikeInit < 0) m *= .75 * this.rotCurve * this.c.rotCurve; fx += -this.vz * m; fz += this.vx * m; } }
-      if (!(k === 3 && this.cobraInit < 0)) {
-        const w = k === 2 ? .01 : .02; fx += this.wx * w; fz += this.wz * w; fy -= GRAVITY * MASS; if (this.rotSpin) fy += this.c.rotSpin * 3 * this.rotSpin;
-        const d = Math.sqrt(this.vx * this.vx + this.vy * this.vy + this.vz * this.vz) * .00008; fx -= this.vx * d; fy -= this.vy * d; fz -= this.vz * d;
+  function clubRotation(ex, pwr, ps) {
+    let p = (ex.ring + ex.mascot + ex.card) / 2 + (pwr - 15);
+    if (ps) p += ex.psCard / 2;
+    return p / 170 + 1.5;
+  }
+  function clubRange(c, td, ex, pwr, ps) {
+    const ext = extraTotal(ex, ps);
+    if (c.type === PW && td <= 2) return 30 + (ps ? 30 : 0) + ext;
+    if (c.type === PW && td === 3) return 60 + (ps ? 20 : 0) + ext;
+    return c.pb + ext + psBonus(ps) + (c.type === WOOD ? (pwr - 15) * 2 : 0);
+  }
+
+  const RISE = 12; // ตรวจกี่ก้าวหลัง Cobra เริ่มเชิดขึ้น (ก้าวแรก ๆ สูงขึ้นช้ากว่าเนิน)
+  function simulate(st, o, targetY, distScale) {
+    const c = st.club, shot = o.shot, isSpike = shot === SHOT.SPIKE, isCobra = shot === SHOT.COBRA, td4 = st.td === 4;
+    const pf = clubPower(c, st.td, o.ex, o.pwr, o.ps, o.spin), rangeShot = clubRange(c, st.td, o.ex, o.pwr, o.ps);
+    const ps = Math.sqrt(o.pct);
+    let pwr = pf * ps;
+    if (shot === SHOT.TOMAHAWK || isSpike) pwr *= 1.3;
+    pwr *= Math.sqrt(o.ground * 0.01);
+    const pfShot = pwr, yaw = o.aim - o.curve * RAD20, spin = o.spin;
+    let curve = o.curve + o.curveMiss;
+    const pitch = c.deg * Math.PI / 180 + (td4 ? 0 : spin * RAD4);
+    // พื้นเอียงที่ลูกฉายบนทิศที่เล็ง (Spike ได้ผลน้อยกว่า)
+    curve -= (o.slopeX * Math.cos(o.aim) + o.slopeZ * Math.sin(o.aim)) * (isSpike ? SLOPE_SPIKE : K05);
+    pwr *= Math.abs(curve) * 0.1 + 1;
+    const ay = Math.sin(pitch) * pwr, az = Math.cos(pitch) * pwr;
+    let vx = -Math.sin(yaw) * az, vy = ay, vz = Math.cos(yaw) * az;
+    const launch = [vx, vy, vz];
+    const rotC = curve * o.pct;
+    let rotS = td4 ? clubRotation(o.ex, o.pwr, o.ps) * o.pct * o.pct : 0;
+    let px = 0, py = 0, pz = 0, count = 0, apex = -1, spikeInit = -1, spikeMed = -1, cobraInit = -1;
+    const wk = isSpike ? SPIKE_WIND : STEP, gm = GRAV * MASS, rsk = c.rs * K_LIFT, kc = K_CURVE * rotC * c.rc, km = 1 / MASS;
+    const path = [], steps = []; // steps = Cobra: ทุกก้าวช่วงเลียดพื้น + ก้าวแรก ๆ ที่เชิดขึ้น
+    const unit = () => {
+      const L = Math.sqrt(vx * vx + vy * vy + vz * vz), k = L ? 1 / L : 0;
+      vx *= k; vy *= k; vz *= k;
+    };
+    const mul = k => { vx *= k; vy *= k; vz *= k; };
+    let n = 0, final = null, low = 0;
+    for (;;) {
+      const back = [px, py, pz, vx, vy, vz, count, apex];
+      if (!(isSpike && apex >= 0 && apex + 60 > count)) {
+        let fx = 0, fy = 0, fz = 0;
+        if (rotC !== 0) {
+          let bx = -vz, bz = vx;
+          const L = Math.sqrt(bx * bx + bz * bz), k = L ? 1 / L : 0;
+          bx *= k; bz *= k;
+          if (cobraInit < 0 || spikeInit < 0) { bx *= kc; bz *= kc; }
+          fx = bx; fz = bz;
+        }
+        if (!(isSpike && spikeInit < 0) && !(isCobra && cobraInit < 0)) {
+          const w = o.zone && o.zone(px, py, pz);
+          if (w) { fx += w[0] * wk; fy += w[1] * wk; fz += w[2] * wk; } else
+          { fx += o.windX * wk; fz += o.windZ * wk; }
+          fy -= gm;
+          if (rotS !== 0) fy += rsk * rotS;
+          const m = Math.sqrt(vx * vx + vy * vy + vz * vz) * MAGNUS;
+          fx -= vx * m; fy -= vy * m; fz -= vz * m;
+        }
+        vx += fx * km * STEP; vy += fy * km * STEP; vz += fz * km * STEP;
+        const d = final !== null ? final : STEP;
+        px += vx * d; py += vy * d; pz += vz * d;
+      }
+      if (isCobra && cobraInit < 0) {
+        if (count === 0) { vy = 0; unit(); mul(pfShot); }
+        if (Math.hypot(px, pz) > (rangeShot * ps - 100) * 3.2) {
+          cobraInit = count; unit(); mul(c.type === WOOD ? COBRA_PM[c.pb] || 0 : 0); mul(ps); rotS = 2.5;
+        }
+      } else {
+        if (spikeInit < 0 && cobraInit < 0 && td4) rotS -= (K05 - spin * K01) * STEP;
+        else if ((isSpike && spikeInit >= 0) || (isCobra && cobraInit >= 0)) rotS -= STEP;
+        if (isSpike && count === 0) {
+          vy = 0; unit(); mul(pfShot); unit(); mul(72.5); mul(ps * 2);
+          rotS = 3.1; spikeInit = count;
+        }
+        if (isSpike && apex >= 0 && apex + 60 < count && spikeMed < 0) {
+          spikeMed = count;
+          const P = c.type === WOOD && SPIKE_P[c.pb];
+          if (P) vy = P[3] - (pf * ps < P[0] ? P[0] - pf * ps : 0) / P[1] * P[2];
+          mul(ps * 7); rotS = spin;
+        }
+      }
+      if (vy < 0 && apex < 0) apex = count;
+      count++;
+      if (final !== null) break;
+      if (o.trace && isCobra && (cobraInit < 0 || count <= cobraInit + RISE)) steps.push([px, py, pz, cobraInit < 0]);
+      if (o.trace && n % 3 === 0) { path.push([px, py, pz]); if (isCobra && cobraInit < 0) low = path.length; } // low = จุดที่ Cobra ยังวิ่งเลียดพื้น
+      const more = (py > targetY || apex === -1) && n < 3000;
+      n++;
+      if (!more) {
+        const dy = py - back[1];
+        final = STEP * (dy !== 0 ? Math.abs((targetY - back[1]) / dy) : 1);
+        [px, py, pz, vx, vy, vz, count, apex] = back;
       }
     }
-    const q = STEP / MASS; this.vx += fx * q; this.vy += fy * q; this.vz += fz * q; this.x += this.vx * final; this.y += this.vy * final; this.z += this.vz * final;
+    if (o.trace) path.push([px, py, pz]);
+    st.x = px; st.z = pz; st.path = path; st.low = low;
+    st.land = { vel: [vx, vy, vz], rotS, spin, lift: rsk, wind: [o.windX, 0, o.windZ], pf, launch, last: final / STEP, ...(steps.length ? { rise: steps.slice(Math.max(0, 3 * low - 2)).map(([x, y, z, f]) => [x / 3.2, y / 3.2 / 1.094, z / 3.2, f]) } : {}) }; // rise = Cobra ทีละก้าวต่อจากจุดเลียดพื้นจุดสุดท้ายของ path (ช่องที่ 4 = ยังเลียดพื้น) · ตอนแตะพื้น ให้ roll.js คิดเด้ง/กลิ้งต่อ
+    const miss = distScale - pz;
+    return Math.abs(miss) <= 0.05 ? 0 : miss;
   }
-  process(final) {
-    this.move(final); const k = this.s.kind, c = this.c;
-    if (k === 3 && this.cobraInit < 0) {
-      if (this.pctSqrt < SQRT08) this.pctSqrt = SQRT08; if (this.count === 0) { this.vy = 0; this.setSpeed(this.powerShot); }
-      if (Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z) >= (this.rangeShot * this.pctSqrt - 100) * 3.2) { const pm = c.type === 0 ? [74, 76, 80][this.s.club] : 0; this.cobraInit = this.count; this.setSpeed(pm * this.pctSqrt); this.rotSpin = 2.5; }
-    } else {
-      if (this.spikeInit < 0 && this.cobraInit < 0 && this.dc === 4) this.rotSpin -= (.5 - this.spin * .1) * STEP; else if ((k === 2 && this.spikeInit >= 0) || (k === 3 && this.cobraInit >= 0)) this.rotSpin -= STEP;
-      if (k === 2 && this.count === 0) { this.vy = 0; this.setSpeed(72.5 * this.pctSqrt * 2); this.rotSpin = 3.1; this.spikeInit = this.count; }
-      if (k === 2 && this.apexAt >= 0 && this.apexAt + 60 < this.count && this.spikeMed < 0) {
-        this.spikeMed = this.count;
-        if (c.type === 0) { const i = this.s.club, full = [344, 306, 273][i], q = this.powerFactor * this.pctSqrt < full ? full - this.powerFactor * this.pctSqrt : 0; this.vy = -[8, 10.3, 10.8][i] - q / [112, 105, 100][i] * [21.5, 20.5, 20.2][i]; }
-        const m = this.pctSqrt * 7; this.vx *= m; this.vy *= m; this.vz *= m; this.rotSpin = this.spin;
-      }
+
+  // 1 = เจอแรงที่ตกพอดี, 2 = ไกลเกินไม้, 0 = ไม่สำเร็จ ให้ใช้วิธีเดิมต่อ
+  function secant(o, miss) {
+    const start = o.pct, ok = p => p <= SECANT_OK ? 1 : 2;
+    let a = start > 1.3 ? 1.3 : start < 0 ? 0.1 : start, ra = miss(a);
+    if (ra === 0) return ok(a);
+    const up = ra > 0;
+    let h = SECANT_STEP, b = a, rb = ra, got = false;
+    for (let i = 0; i < SECANT_N; i++) {
+      const p = Math.min(1.3, Math.max(0.1, up ? a + h : a - h));
+      if (p === a) break;
+      const r = miss(p);
+      if (r === 0) return ok(p);
+      if ((r > 0) !== up) { b = p; rb = r; got = true; break; }
+      a = p; ra = r;
+      if (up && a > SECANT_OK) return 2;
+      h *= 2;
     }
-    if (this.vy < 0 && this.apexAt < 0) this.apexAt = this.count; this.count++;
+    if (!got) { if (up && a === 1.3) return 2; o.pct = start; return 0; }
+    let side = 0;
+    for (let i = 0; i < SECANT_ILL; i++) {
+      const p = (a * rb - b * ra) / (rb - ra), r = miss(p);
+      if (r === 0) return ok(p);
+      if ((r > 0) === (rb > 0)) { b = p; rb = r; if (side === -1) ra *= 0.5; side = -1; }
+      else { a = p; ra = r; if (side === 1) rb *= 0.5; side = 1; }
+    }
+    o.pct = start;
+    return 0;
   }
-}
-const DESVIO = .3125 / 1.5;
-function findPower(s, mira, start) {
-  const q = new Sim(s), alt = s.height * 1.094 * 3.2, dist = s.distance * 3.2; let pct = start || 1, feed = .00006, side = 0, n = 0;
-  do {
-    if (pct > 1.3) pct = 1.3; else if (pct < 0) pct = .1; q.init(pct, mira); let c = 0, b;
-    do { b = [q.x, q.y, q.z, q.vx, q.vy, q.vz, q.count, q.apexAt]; q.process(STEP); } while ((q.y > alt || q.apexAt === -1) && c++ < 3000);
-    const last = Math.abs((alt - b[1]) / (q.y - b[1])); [q.x, q.y, q.z, q.vx, q.vy, q.vz, q.count, q.apexAt] = b; q.process(STEP * last); // the original does not put the spin's turning back
-    const ret = Math.abs(dist - q.z) <= .05 ? 0 : dist - q.z; if (isNaN(ret)) return null;
-    if (ret === 0) return { power: pct, desvio: (q.x + Math.tan(mira) * dist) * DESVIO, range: range(s), alt, mira };
-    if ((pct === 1.3 && ret > 0) || (pct === .1 && ret < 0)) return null;
-    if (!side) side = ret < 0 ? -1 : 1; else if ((ret < 0 && side === 1) || (ret > 0 && side === -1)) feed *= .5;
-    pct += ret * feed;
-  } while (n++ < 1000);
-  return null;
-}
-function solve(s) { let f = findPower(s, 0, 1), prev, i = 0; if (!f) return null; do { prev = f; i++; f = findPower(s, Math.atan2(prev.desvio * 1.5, s.distance), prev.power); } while (i < 40 && f && Math.abs(prev.desvio - f.desvio) >= .0005); return f; }
-function land(s, f, pct) {
-  const q = new Sim(s); q.init(pct, f.mira); let n = 0, b; do { b = [q.x, q.y, q.z]; q.process(STEP); } while ((q.y > f.alt || q.apexAt === -1) && n++ < 3000);
-  const t = q.y === b[1] ? 0 : Math.max(0, Math.min(1, (f.alt - b[1]) / (q.y - b[1]))); return { long: (b[2] + (q.z - b[2]) * t) / 3.2 - s.distance, side: (b[0] + (q.x - b[0]) * t) / 3.2 };
-}
-function aimFor(s, f, pct) { const g = { ...f }; for (let i = 0; i < 60; i++) { const l = land(s, g, pct); if (!isFinite(l.side)) return f; if (Math.abs(l.side) < .0005) return g; g.desvio = (l.side + Math.tan(g.mira) * s.distance) / 1.5; g.mira = Math.atan2(g.desvio * 1.5, s.distance); } return f; }
-// the answer for one shot: yards on the bar, %, degrees to aim (+ right, - left), where the ball first lands; null when it cannot get there
-function answer(input) {
-  const s = { ...input }; if (s.kind && !s.ps) s.ps = 1; const pc = Math.abs(s.curve) === 45; if (pc) s.spin = 0; if (!(s.distance > 0) || (!pc && s.spin * s.spin + s.curve * s.curve > 900)) return null;
-  let f = solve(s); if (!f) return null; const up = Math.ceil(f.power * TICKS - 1e-9); let tick = 0, best = Infinity;
-  for (let k = up - 1; k <= up + 1; k++) { if (k < 1 || k > TICKS) continue; const e = Math.abs(land(s, f, k / TICKS).long); if (e < best) { best = e; tick = k; } } if (!tick) tick = up;
-  if (pc) f = aimFor(s, f, tick / TICKS); const l = land(s, f, tick / TICKS), side = -f.desvio * 1.5;
-  return { shot: s, power: f.power, full: f.range, yards: tick / TICKS * f.range, pct: tick / TICKS * 100, pb: -f.desvio / .2167, sideYards: side, aimDeg: Math.atan2(side, s.distance) / RAD, long: l.long, miss: Math.hypot(l.long, l.side) };
-}
-// every way to reach the hole, in PangyaCalc's order
-function options(hole, minDunk) {
-  const o = [], can = (k, t) => !((k >= 2 && t !== 0) || (k === 1 && t === 2)), add = (kind, club, ps, curve) => {
-    const s = { ...hole, kind, club, ps, ...(curve ? { curve, spin: 0 } : {}) }, f = solve(s), min = kind || curve ? .8 : hole.distance < 100 ? .1 : minDunk / 100; if (!f || f.power > 1 || f.power < min) return null;
-    return { kind, club, ps, curve: curve || 0, zoom: -f.desvio / .2167, name: CLUBS[club].name + ' ' + (curve ? (kind ? KINDS[kind] + ' ' : '') + 'P.Curve ' + (curve < 0 ? 'ซ้าย' : 'ขวา') : KINDS[kind]) + GAUGES[ps] };
-  };
-  for (let k = 0; k < 4; k++) for (let c = 0; c < 13; c++) if (can(k, CLUBS[c].type)) {
-    for (let p = k ? 1 : 0; p <= 2; p++) { const x = add(k, c, p); if (x) o.push(x); }
-    if (k || c === 0) for (let p = k ? 1 : 0; p <= 2; p++) o.push(...[-45, 45].map(v => add(k, c, p, v)).filter(Boolean).sort((a, b) => Math.abs(a.zoom) - Math.abs(b.zoom)));
+  // แบ่งครึ่งหาแรงที่ตกใกล้สุด (Cobra ระยะกระโดดเป็นช่วง): 1 = คลาดไม่เกิน 1 หลา
+  function bisect(miss) {
+    let lo = 0.1, hi = 1.3;
+    if (miss(hi) > 0) return "over";
+    if (miss(lo) < 0) return "near";
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (miss(mid) > 0) lo = mid; else hi = mid; }
+    const best = Math.abs(miss(lo)) <= Math.abs(miss(hi)) ? lo : hi;
+    return Math.abs(miss(best)) <= 3.2 ? 1 : 0;
   }
-  return o;
-}
-const shotFor = (hole, o) => ({ ...hole, kind: o.kind, club: o.club, ps: o.ps, ...(o.curve ? { curve: o.curve, spin: 0 } : {}) });
-return answer;
+
+  function setup(inp, aim, pctStart) {
+    const c = CLUBS[inp.club], td = typeDist(inp.pin || inp.distance), wr = inp.windDeg * Math.PI / 180;
+    const o = {
+      ex: inp.ex, pwr: inp.pwr, ps: inp.ps, shot: inp.shot, ground: inp.ground || 100,
+      spin: inp.spin / 30 /* + แบ็กสปิน, − ท็อปสปิน */, curve: inp.curve / 30, curveMiss: (inp.curveMiss || 0) / 30, aim: aim || 0, pct: pctStart || 1,
+      windX: -inp.wind * Math.sin(wr), windZ: inp.wind * Math.cos(wr),
+      slopeX: -inp.slope * SLOPE_K, slopeZ: inp.slopeFwd || 0, trace: false
+    };
+    o.zone = inp.zone; // ลมโซนพิเศษจากแผนที่: f(x, y, z ของลูกเทียบจุดตี) → ลม [x, y, z] หรือ null = ใช้ลมหลุม
+    return { o, st: { club: c, td } };
+  }
+  function findPower(inp, aim, pctStart) {
+    const { o, st } = setup(inp, aim, pctStart), c = st.club, td = st.td;
+    const targetY = inp.height * 1.094 * 3.2, distScale = inp.distance * 3.2;
+    const miss = p => { o.pct = p; return simulate(st, o, targetY, distScale); };
+    const sec = secant(o, miss);
+    if (sec === 2) return { power: -1, overMax: true };
+    let found = sec === 1, ret = 0;
+    if (!found && o.shot === SHOT.COBRA) {
+      const start = o.pct;
+      found = bisect(miss) === 1;
+      if (!found) o.pct = start;
+    }
+    let side = 0, feed = 0.00006;
+    for (let i = 0; !found && i < 1001; i++) {
+      if (o.pct > 1.3) o.pct = 1.3; else if (o.pct < 0) o.pct = 0.1;
+      ret = miss(o.pct);
+      if (ret === 0) { found = true; break; }
+      if ((o.pct === 1.3 && ret > 0) || (o.pct === 0.1 && ret < 0)) break;
+      if (side === 0) side = ret < 0 ? -1 : 1;
+      else if ((ret < 0 && side === 1) || (ret > 0 && side === -1)) { feed *= 0.5; if (feed < 1e-12) break; }
+      o.pct += ret * feed;
+    }
+    if (!found) {
+      const b = bisect(miss);
+      if (b !== 1) return { power: -1, overMax: b === "over" || (b === 0 && ret > 0) };
+    }
+    return {
+      power: o.pct, desvio: (st.x + Math.tan(o.aim) * distScale) * SCALE_TO_YARD,
+      range: clubRange(c, td, inp.ex, inp.pwr, inp.ps), o, st, targetY, distScale
+    };
+  }
+
+  function calculate(inp) {
+    const D = inp.distance;
+    let prev = findPower(inp), r = prev, k = 0;
+    if (prev.power !== -1) for (;;) {
+      k++;
+      r = findPower(inp, Math.atan2(prev.desvio * 1.5, D), prev.power);
+      if (!(r.power !== -1 && Math.abs(prev.desvio - r.desvio) >= 0.05 && k < 40)) break;
+      prev = r;
+    }
+    if (r.power === -1) return { ok: false, overMax: !!r.overMax };
+    const yardsSide = Math.sin(Math.atan2(r.desvio * -1.5, D)) * D / 1.5, side = yardsSide * 1.5;
+    return {
+      ok: true, pct: r.power, range: r.range, yards: r.range * r.power, pb: yardsSide / YARDS_TO_PB, desvio: r.desvio,
+      side, deg: Math.asin(Math.max(-1, Math.min(1, side / D))) * 180 / Math.PI, ...trace(r, r.o), redo: r
+    };
+  }
+  // ทางบินและค่าตอนแตะพื้นของช็อต r ที่ตีด้วยค่า o · redo = ไว้จำลองช็อตเดิมซ้ำด้วยแรงหรือมุมอื่น (ส่งข้ามเธรดไม่ได้)
+  function trace(r, o) {
+    o.trace = true;
+    simulate(r.st, o, r.targetY, r.distScale);
+    return { land: r.st.land, low: r.st.low, path: r.st.path.map(([x, y, z]) => [x / 3.2, y / 3.2 / 1.094, z / 3.2]) };
+  }
+  // ทิศที่ลูกวิ่งตอนถึงพื้น เทียบแนวธง [ไปทางขวา, ไปทางธง]: Curve 30 หรือลมข้างทำให้เข้าหลุมเฉียง (ตีปกติราว 24 องศา, Cobra เกิน 90 ได้)
+  const inward = R => { const [x, , z] = R.land.vel, L = Math.hypot(x, z) || 1; return [x / L, z / L]; };
+  // ปรับมุมให้ตกบนแนวเป้าพอดี (แรงเดิม): calculate หยุดเมื่อคลาดไม่เกิน 0.05 หลา ซึ่งกว้างกว่าช่องที่ลงหลุมของบางช็อต
+  // beam = ให้แนวที่ลูกวิ่งเข้าผ่านกลางหลุม: ตกเลยหลุมเท่าไรก็เยื้องข้างตามแนวนั้น · into = จุดตกอยู่ในช่องที่ลงหลุมได้ไหม
+  function fineAim(R, D, beam) {
+    if (!R.ok || !R.redo) return R;
+    const o = { ...R.redo.o, pct: R.pct }, more = {};
+    let T;
+    for (let i = 0; i < 6; i++) {
+      T = trace(R.redo, o);
+      const { x, z } = R.redo.st;
+      let to = 0;
+      if (beam) {
+        const [r, f] = inward(T), miss = Math.hypot(x, z) / 3.2 - D, side = x / 3.2;
+        to = r * (Math.abs(f) > 0.2 ? Math.min(0.7, Math.max(-0.2, miss / f)) : BEAM) * 3.2;
+        more.miss = miss; more.into = Math.abs(miss * f + side * r - BEAM) < 0.5 && Math.abs(side * f - miss * r) < 0.1;
+      }
+      if (Math.abs(x - to) < 0.002 || z <= 0) break;
+      o.aim += Math.atan2(x - to, z);
+    }
+    const side = Math.sin(-o.aim) * D;
+    return { ...R, ...T, ...more, deg: -o.aim * 180 / Math.PI, side, pb: side / 1.5 / YARDS_TO_PB, redo: { ...R.redo, o } };
+  }
+  // Cobra เริ่มเชิดเป็นก้าว ระยะตกจึงกระโดดทีละราว 2 หลา: หนึ่งในสี่ของระยะไม่มีแรงที่ตกตรงเป้า · miss = ตกเลยเป้ากี่หลา (− = สั้น)
+  const EDGE = 0.0006, MISS = 0.1; // ถอยจากรอยกระโดด (มือคลาดนิดเดียวต้องไม่ข้ามไปอีกฝั่ง) / ตกห่างเป้าเกินนี้ = ไม่มีแรงที่ตกตรง
+  function withPower(R, D, p) {
+    const T = trace(R.redo, { ...R.redo.o, pct: p }), e = T.path[T.path.length - 1];
+    return { ...R, ...T, pct: p, yards: R.range * p, miss: Math.hypot(e[0], e[2]) - D };
+  }
+  // ลงหลุมแบบลอย (Beam Impact) ลูกต้องผ่านลำแสงเหนือหลุมก่อนแตะพื้น: จุดตกที่ลงได้คือราว -0.1 ถึง +0.7 หลาจากหลุม
+  // เล็งตกตรงหลุมพอดีจึงชิดขอบฝั่งสั้น ตีเบาไปนิดเดียวก็พลาด · BEAM = เล็งตกเลยหลุมกี่หลา ให้อยู่กลางช่วง
+  // เลยไปตามแนวที่ลูกวิ่งเข้า ไม่ใช่ตามแนวธง: ลูกเคิฟที่ตกเลยไปตรง ๆ จะผ่านข้างปากหลุม
+  const BEAM = 0.25;
+  function intoBeam(R, D) {
+    const h = BEAM / R.range, a = withPower(R, D, R.pct), k = (withPower(R, D, R.pct + h).miss - a.miss) / h;
+    return withPower(R, D, Math.min(1, k > 0 ? R.pct + Math.min(4 * h, Math.max(-4 * h, (BEAM * inward(a)[1] - a.miss) / k)) : R.pct + h));
+  }
+  // แรงที่ตกใกล้เป้าที่สุด (เลยดีกว่าสั้น: ทางลอยที่ผ่านเหนือปากหลุมยังลงได้) · powers = แรงที่ชี้บนหลอดได้
+  function cobraNear(R, D, powers, beam) { // beam = อยากให้ตกเลยเป้า BEAM ตามแนวที่ลูกวิ่งเข้า
+    if (!R.ok || R.pct > 1) return R;
+    const fwd = q => beam ? inward(q)[1] : 1, goal = q => beam ? BEAM * fwd(q) : 0;
+    let got;
+    if (powers) got = powers.filter(p => p > 0 && p <= 1).map(p => withPower(R, D, p));
+    else {
+      const a = withPower(R, D, R.pct), b = [-EDGE, EDGE].map(d => withPower(R, D, R.pct + d));
+      if (Math.abs(a.miss) <= MISS && Math.max(...b.map(q => Math.abs(q.miss))) < 1) { // ไม่ได้อยู่ใกล้รอยกระโดด
+        const q = beam ? intoBeam(R, D) : a;
+        return Math.abs(q.miss - goal(q)) < 0.3 ? q : a;
+      }
+      got = b.filter(q => q.pct <= 1);
+      if (!got.length) got = [a];
+    }
+    const cost = q => { const d = q.miss - goal(q); return Math.abs(d) * (d * fwd(q) >= 0 ? 0.5 : 1); };
+    return got.length ? got.reduce((a, b) => cost(b) < cost(a) ? b : a) : R;
+  }
+  // ช็อตที่ตกที่ธง: calculate ที่มุมละเอียดและ Cobra ใช้แรงที่ตกใกล้เป้าที่สุดจริง · bar = หลอดแรงบนจอ { x0, px } หรือ null
+  function dunk(inp, bar) {
+    const D = inp.distance;
+    let R = calculate(inp);
+    if (inp.shot === SHOT.COBRA) {
+      const exact = R.ok;
+      // รอยกระโดดกว้างกว่า 1 หลา calculate จะตอบว่าตีไม่ถึง ทั้งที่ระยะข้าง ๆ ตีได้
+      for (const d of exact ? [] : [0.6, -0.6, 1.2, -1.2]) {
+        const q = calculate({ ...inp, distance: D + d, pin: inp.pin || D });
+        if (q.ok && q.pct <= 1) { R = q; break; }
+      }
+      const value = k => Math.min(1, Math.max(0, (k - bar.x0) / bar.px));
+      let near = null;
+      if (bar && exact && R.pct <= 1) { const k = Math.min(Math.ceil(bar.x0 + bar.px), Math.floor(bar.x0 + bar.px * R.pct + 0.5)); near = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => value(k + i)); }
+      R = cobraNear(R, D, near, true);
+    } else if (R.ok && R.pct <= 1) R = intoBeam(R, D);
+    return R.ok && R.pct <= 1 ? fineAim(R, D, true) : R;
+  }
+  // ระยะไม้แบบที่เกมแสดง และระยะที่ลูกตกเมื่อตีเต็มแรงบนพื้นราบไม่มีลม
+  const rangeOf = inp => clubRange(CLUBS[inp.club], typeDist(inp.pin || inp.distance), inp.ex, inp.pwr, inp.ps);
+  function fullCarry(inp) {
+    const { o, st } = setup({ ...inp, wind: 0, slope: 0, slopeFwd: 0, curve: 0 }, 0, 1);
+    simulate(st, o, 0, 0);
+    return st.z / 3.2;
+  }
+  // ค่าของไม้และท่าที่ตัวยิงของลายพิเศษใช้ (trick.js) · ความหมายตรงกับที่ simulate ใช้
+  function stats(inp) {
+    const { o, st } = setup(inp, 0, 1), c = st.club, td4 = st.td === 4, wood = c.type === WOOD;
+    return { pf: clubPower(c, st.td, o.ex, o.pwr, o.ps, o.spin), full: clubRange(c, st.td, o.ex, o.pwr, o.ps), rise: c.rs * K_LIFT, bend: K_CURVE * c.rc, td4, shot: o.shot, spin: o.spin, pitch: c.deg * Math.PI / 180 + (td4 ? 0 : o.spin * RAD4),
+      rot: td4 ? clubRotation(o.ex, o.pwr, o.ps) : 0, hold: Math.sqrt(o.ground * 0.01), curve: o.curve, sx: o.slopeX, sz: o.slopeZ, wx: o.windX, wz: o.windZ, climb: wood ? COBRA_PM[c.pb] || 0 : 0, dive: wood && SPIKE_P[c.pb] || null };
+  }
+  // ทางบินเมื่อตีเต็มแรงตามทิศที่เล็ง (องศา, + = ซ้าย) ยาวลงไปใต้ระดับลูก ให้แผนที่หาจุดที่แตะพื้นเอง
+  function fullPath(inp, aimDeg) {
+    const { o, st } = setup(inp, aimDeg * Math.PI / 180, 1);
+    o.trace = true;
+    simulate(st, o, -600, 0);
+    return Object.assign(st.path.map(([x, y, z]) => [x / 3.2, y / 3.2 / 1.094, z / 3.2]), { low: st.low, rise: st.land.rise }); // low = จุดที่ Cobra ยังวิ่งเลียดพื้น
+  }
+  // พัตต์ (แปลงจาก putt.py): กรีนเป็นระนาบเดียว · brk + = ไหลไปขวา · scale = 10/20/30/40 หรือว่าง = ตามเกม
+  const PUTT_V = { 10: 21, 20: 30, 30: 36, 40: 42 }, PFRIC = 0.18, PSLOPE = 1.1, HOP = 12;
+  // field = PGRoll.green (ความลาดทุกจุดจากแผนที่) · ไม่มี = กรีนเป็นระนาบเดียว
+  function puttRoll(speed, aim, dist, up, side, field, mu) {
+    let g, fr, dx, dz, dy, ny;
+    const ground = () => {
+      ny = 1 / Math.sqrt(1 + up * up + side * side);
+      const tan = Math.hypot(up, side);
+      g = PSLOPE * GRAV * Math.sqrt(Math.max(0, 1 - ny * ny)); fr = mu * GRAV * ny;
+      dx = tan ? side / tan * ny : 0; dz = tan ? -up / tan * ny : 0; dy = -tan * ny;
+    };
+    if (field) [up, side, mu] = field(0, 0);
+    ground();
+    let x = 0, z = 0, vx = speed * Math.sin(aim), vz = speed * Math.cos(aim), vy = up * vz - side * vx;
+    const path = [[0, 0]];
+    for (;;) {
+      if (field) { [up, side, mu] = field(x, z); ground(); vy = up * vz - side * vx; }
+      const v = Math.sqrt(vx * vx + vy * vy + vz * vz);
+      if (v < fr * STEP || path.length > 3000 || vz <= 0) return { ok: false, x, end: -2 * (field ? 1 : fr + PSLOPE * GRAV * up * ny) * Math.max(0, dist - z), path };
+      vx += (dx * g - vx / v * fr) * STEP; vy += (dy * g - vy / v * fr) * STEP; vz += (dz * g - vz / v * fr) * STEP;
+      if (z + vz * STEP >= dist) {
+        const t = (dist - z) / vz;
+        path.push([x + vx * t, dist]);
+        return { ok: true, x: x + vx * t, end: v * v + (vx * vx + vy * vy + vz * vz - v * v) * t / STEP, path };
+      }
+      x += vx * STEP; z += vz * STEP; path.push([x, z]);
+    }
+  }
+  function puttSolve(d, up, side, v2, field, mu) {
+    if (field) return puttField(d, up, side, v2, field);
+    let s2 = Math.max(1, v2 + 2 * GRAV * (mu + PSLOPE * up) * d), aim = 0;
+    for (let i = 0; i < 60; i++) {
+      const q = puttRoll(Math.sqrt(s2), aim, d, up, side, field, mu);
+      if (q.ok && Math.abs(q.x) < 0.01 && Math.abs(q.end - v2) < 0.5) return { s2, aim, path: q.path };
+      const end = !q.ok && q.end > -0.5 ? -0.5 : q.end;
+      s2 = Math.max(0.5, s2 + (v2 - end));
+      if (q.ok) aim = Math.max(-1.2, Math.min(1.2, aim - Math.atan2(q.x, d) * 0.8));
+    }
+    return null;
+  }
+  // กรีนหลายระดับ: แบ่งครึ่งหาแรง (ลูกอาจหยุดก่อนข้ามสัน) แล้วปรับทิศ สลับกันจนลงตัว
+  function puttField(d, up, side, v2, field) {
+    let aim = 0, a0 = null, x0 = 0;
+    for (let i = 0; i < 25; i++) {
+      let lo = 0.5, hi = 60 * 60, q = null;
+      if (!puttRoll(60, aim, d, up, side, field).ok) return null;
+      for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2, r = puttRoll(Math.sqrt(m), aim, d, up, side, field); if (r.ok && r.end >= v2) { hi = m; q = r; } else lo = m; }
+      if (!q) return null;
+      if (Math.abs(q.x) < 0.02) return { s2: hi, aim, path: q.path, end: q.end };
+      let next = aim - Math.atan2(q.x, d) * 0.8;
+      if (a0 !== null && Math.abs(q.x - x0) > 1e-6) { const t = aim - q.x * (aim - a0) / (q.x - x0); if (Math.abs(t - aim) < 0.35) next = t; } // เส้นตัด
+      a0 = aim; x0 = q.x; aim = Math.max(-1.2, Math.min(1.2, next));
+    }
+    return null;
+  }
+  const puttScale = d => d < 10 ? 10 : d < 15 ? 20 : d < 28 ? 30 : 40;
+  // wet = ฝนตก กรีนฝืดขึ้น (มีแผนที่ = ความฝืดมากับ field แล้ว)
+  function putt(dist, height, brk = 0, scale, field, wet) {
+    if (!(dist > 0)) return { ok: false, overMax: false };
+    if (!PUTT_V[scale]) scale = puttScale(dist);
+    const mu = wet ? PFRIC * 1.13 : PFRIC, d = dist * 3.2, full = PUTT_V[scale] ** 2, up = height * 3.2 * 1.094 / d;
+    const side = Math.tan(Math.asin(Math.max(-0.7, Math.min(0.7, brk * SLOPE_K))));
+    let b = null;
+    for (const v of [Math.min(2 * GRAV * PFRIC * 3.2, (HOP * 0.7) ** 2), 70, 100, 130]) if ((b = puttSolve(d, up, side, v, field, mu))) break;
+    if (!b) return { ok: false, overMax: up > 0 };
+    const pct = b.s2 / full, base = 2 * GRAV * (mu + PSLOPE * up) * d, off = Math.tan(b.aim) * dist;
+    return {
+      ok: true, putt: true, map: !!field, pct, range: scale, yards: pct * scale, side: off, deg: b.aim * 180 / Math.PI, pb: off / 1.5 / YARDS_TO_PB, desvio: -off / 1.5,
+      lo: Math.max(0, base / full), hi: Math.max(0, (base + HOP * HOP) / full), path: b.path.map(([x, z]) => [-x / 3.2, height * z / d, z / 3.2])
+    };
+  }
+  return { calculate, dunk, fineAim, withPower, cobraNear, MISS, BEAM, rangeOf, fullCarry, stats, fullPath, putt, puttScale, PUTT_V, CLUBS, SHOT };
 })();
+const pangyaAnswer=(input)=>{
+  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:-input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,ground:input.ground||100});
+  if(!r||!r.ok)return null;
+  return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range};
+};
 
 // ตัวช่วยดึง element และแปลงค่าตัวเลข
 const $=id=>document.getElementById(id), n=id=>Number($(id).value);
@@ -448,7 +734,12 @@ function calc(){
   const club=Object.keys(CLUB_OFFSETS).indexOf(sel.club), kind=['Dunk','Tomahawk','Spike','Cobra'].indexOf(sel.shot), ps=Object.keys(psYd).indexOf(sel.ps);
   const out=$('out');
   if(!($('w').value!==''&&$('h').value!==''&&n('d')>0)){out.textContent='กรอกตัวเลขให้ครบ และระยะต้องมากกว่า 0';return}
-  const r=pangyaAnswer({pwr:n('cp'),aux:n('drive')-200-2*n('cp'),psCard:n('psc'),club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,ground:n('ground')||100,spin:n('spin'),curve:0,slope:n('s')});
+  const r=pangyaAnswer({
+    pwr:n('cp'),ring:n('cr'),card:n('cc'),mascot:n('cm'),psCard:n('psc'),
+    club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,
+    ground:n('ground')||100,spin:n('spin'),curve:0,
+    slope:n('s'),slopeFwd:n('t2')*0.0026
+  });
   if(!r){out.textContent='คำนวณช็อตนี้ไม่ได้ ลองเปลี่ยนไม้ ท่าตี หรือ Power Shot (สปินต้องไม่เกิน 30)';return}
   $('max').value=Math.round(r.full);
   const deg=Math.abs(r.aimDeg);
@@ -721,50 +1012,7 @@ function show(f){
   if(!f||!f.type.startsWith('image/'))return;
   const r=new FileReader();
   r.onload=()=>{
-    img.onload=()=>{
-      pts=[];
-      readDist();
-      if(img.naturalWidth<800&&img.naturalHeight>img.naturalWidth*1.05){
-        const W=img.naturalWidth,H=img.naturalHeight,c=document.createElement('canvas');
-        c.width=W;c.height=H;
-        const g=c.getContext('2d',{willReadFrequently:true});
-        g.drawImage(img,0,0,W,H);
-        const D=g.getImageData(0,0,W,H).data;
-        let red={n:0,minX:W,maxX:0,minY:H,maxY:0};
-        let blue={n:0,minX:W,maxX:0,minY:H,maxY:0};
-        for(let y=0;y<H;y++){
-          for(let x=0;x<W;x++){
-            const i=(y*W+x)*4,R=D[i],G=D[i+1],B=D[i+2];
-            if(y<H*.52&&(R>150&&R-G>45&&R-B>45)){
-              red.n++;red.minX=Math.min(red.minX,x);red.maxX=Math.max(red.maxX,x);red.minY=Math.min(red.minY,y);red.maxY=Math.max(red.maxY,y);
-            }
-            if(y>H*.52&&(B>105&&B-R>20&&B-G>5)){
-              blue.n++;blue.minX=Math.min(blue.minX,x);blue.maxX=Math.max(blue.maxX,x);blue.minY=Math.min(blue.minY,y);blue.maxY=Math.max(blue.maxY,y);
-            }
-          }
-        }
-        if(red.n>20){
-          const cx=(red.minX+red.maxX)/2,cy=(red.minY+red.maxY)/2,rr=Math.min((red.maxX-red.minX)/2,(red.maxY-red.minY)/2)*1.05;
-          frame={x:cx/W,y:cy/H,r:rr/W};
-        }else{
-          frame={x:.5,y:.205,r:.40};
-        }
-        if(blue.n>20){
-          f2={x:.5,y:.740,r:.292};
-        }else{
-          f2={x:.5,y:.740,r:.40};
-        }
-        persistFrame('pgframe2',frame,$('autoSave1'),$('saveMsg1'),'ตรวจจับกรอบวงลมอัตโนมัติ');
-        persistFrame('pgball2',f2,$('autoSave2'),$('saveMsg2'),'ตรวจจับกรอบลูกอัตโนมัติ');
-        say('ตรวจพบภาพครอปที่วางซ้อนกัน กำลังสแกนวงลมและลูกเอียง');
-        scan();
-        if(bi.src)scan2();
-      }else if(frame){
-        scan();
-      }else{
-        say('ครั้งแรก: แตะจุดกลางวงลม แล้วแตะขอบนอกของวง');
-      }
-    };
+    img.onload=()=>{pts=[];readDist();if(img.naturalWidth<800)say('ภาพครอป: อ่านเฉพาะระยะกับความสูง');else if(frame)scan();else say('ครั้งแรก: แตะจุดกลางวงลม แล้วแตะขอบนอกของวง')};
     img.src=r.result;
     img.hidden=false;
   };
@@ -844,7 +1092,7 @@ function show2(f){
   if(!f||!f.type.startsWith('image/'))return;
   const r=new FileReader();r.onload=()=>{bi.src=r.result};r.readAsDataURL(f);
 }
-bi.onload=()=>{p2=[];cv.hidden=false;if(f2)scan2();else full()};
+bi.onload=()=>{if(bi.width<800)return;p2=[];cv.hidden=false;f2?scan2():full()};
 function full(){
   cv.width=bi.width;cv.height=bi.height;cv.getContext('2d').drawImage(bi,0,0);
   cv.full=true;cv.style.width='100%';cv.style.cursor='crosshair';cv.style.touchAction='auto';
@@ -858,10 +1106,7 @@ function scan2(){
   const D=g.getImageData(0,0,S,S).data,P=[];
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){
     const i=(y*S+x)*4;
-    const r=D[i],g1=D[i+1],b=D[i+2];
-    const blueLine=b>105&&b-r>25&&b-g1>-5;
-    const greenLine=g1>130&&g1-r>25&&g1-b>-5;
-    if(Math.hypot(x-m,y-m)<m*.85&&(blueLine||greenLine))P.push([x-m,y-m]);
+    if(Math.hypot(x-m,y-m)<m*.85&&D[i+1]>130&&D[i]<130&&D[i+1]-D[i]>60)P.push([x-m,y-m]);
   }
   g.lineWidth=2;g.strokeStyle='#ff2d55';g.beginPath();g.arc(m,m,m-1,0,7);g.stroke();
   const res=[];
@@ -992,13 +1237,6 @@ drive();
 loadShotAuto();
 calc();
 tilt();
-
-// แสดงวงลมและลูกเอียงซ้อนกันในกรอบเดียวแทนการแยกคนละแผง
-const combinedPreview=document.createElement('div');
-combinedPreview.id='combinedScanPreview';
-combinedPreview.className='combined-preview';
-$('hint2').after(combinedPreview);
-combinedPreview.append($('dial'),$('ball'));
 </script>
 </body>
 </html>
