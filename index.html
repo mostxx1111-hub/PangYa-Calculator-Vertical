@@ -182,8 +182,8 @@ details summary{cursor:pointer;font-weight:600;color:var(--muted);padding:6px 0}
     </div>
     <span class="field-label">ลมพัดไปทาง</span><div class="b" id="dir"></div>
     <div class="g">
-      <div><label>สโลป (บวก = เล็งซ้ายเพิ่ม)<input id="s" value="0"></label><button id="zero" type="button" style="width:100%;margin-top:4px">รีเซ็ตลูกเป็น 0</button></div>
-      <div><label>สปิน<input id="spin" type="number" value="0"></label><label style="display:block;margin-top:4px">พื้นสนาม (%)<input id="ground" type="number" value="100"></label></div>
+      <div><label>สโลป (บวก = เล็งซ้ายเพิ่ม)<input id="s" value="0"></label><label style="display:block;margin-top:4px">เผื่อกลิ้ง (หลา)<input id="roll" type="number" step="0.1" value="0"></label><button id="zero" type="button" style="width:100%;margin-top:4px">รีเซ็ตลูกเป็น 0</button></div>
+      <div><label>สปิน<input id="spin" type="number" value="0"></label><label style="display:block;margin-top:4px">Curve (±)<input id="curve" type="number" step="1" value="0"></label><label style="display:block;margin-top:4px">Putter scale<select id="pscale"><option value="0">ตามเกม</option><option value="10">10</option><option value="20">20</option><option value="30">30</option><option value="40">40</option></select></label><label style="display:block;margin-top:4px">พื้นสนาม (%)<input id="ground" type="number" value="100"></label></div>
     </div>
     <div class="frame-row">
       <span id="autofillMsg" class="save-status" aria-live="polite">พร้อมบันทึกค่าอัตโนมัติ</span>
@@ -691,10 +691,17 @@ window.PGEngine = (() => {
   return { calculate, dunk, fineAim, withPower, cobraNear, MISS, BEAM, rangeOf, fullCarry, stats, fullPath, putt, puttScale, PUTT_V, CLUBS, SHOT };
 })();
 const pangyaAnswer=(input)=>{
-  const r=PGEngine.calculate({club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,vertical:input.vertical||0,ground:input.ground||100});
+  if(input.club===13){
+    const r=PGEngine.putt(input.distance,input.height,input.slope,input.pscale||0,null,false);
+    if(!r||!r.ok)return null;
+    const apex=r.path&&r.path.length?Math.max(...r.path.map(p=>p[1])):null;
+    return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range,apex,putt:true};
+  }
+  const inp={club:input.club,shot:input.kind,ps:input.ps,pwr:input.pwr,ex:{ring:input.ring||0,mascot:input.mascot||0,card:input.card||0,psCard:input.psCard||0},pin:input.pin||input.distance,distance:input.distance,height:input.height,wind:input.wind,windDeg:input.degree,spin:input.spin,curve:input.curve,slope:input.slope,slopeFwd:input.slopeFwd||0,vertical:input.vertical||0,ground:input.ground||100};
+  const r=PGEngine.dunk(inp,null);
   if(!r||!r.ok)return null;
   const apex=r.path&&r.path.length?Math.max(...r.path.map(p=>p[1])):null;
-  return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range,apex};
+  return {yards:r.yards,pct:r.pct*100,aimDeg:r.deg,sideYards:r.side,full:r.range,apex,miss:r.miss,long:r.miss};
 };
 
 // ตัวช่วยดึง element และแปลงค่าตัวเลข
@@ -703,7 +710,7 @@ const $=id=>document.getElementById(id), n=id=>Number($(id).value);
 // ตารางส่วนต่างระยะทุกไม้เทียบกับไม้ 1W (Drive)
 const CLUB_OFFSETS={
   '1W':0,'2W':-20,'3W':-40,'2I':-132,'3I':-142,'4I':-152,
-  '5I':-162,'6I':-172,'7I':-182,'8I':-192,'9I':-202,'PW':-212,'SW':-232
+  '5I':-162,'6I':-172,'7I':-182,'8I':-192,'9I':-202,'PW':-212,'SW':-232,'PT':0
 };
 const sel={club:'1W',shot:'Dunk',ps:'ปกติ',dir:'↙'};
 const psYd={'ปกติ':0,'1 PS':10,'2 PS':20,'+15y':15};
@@ -746,11 +753,12 @@ function calc(){
   const club=Object.keys(CLUB_OFFSETS).indexOf(sel.club), kind=['Dunk','Tomahawk','Spike','Cobra'].indexOf(sel.shot), ps=Object.keys(psYd).indexOf(sel.ps);
   const out=$('out');
   if(!($('w').value!==''&&$('h').value!==''&&n('d')>0)){out.textContent='กรอกตัวเลขให้ครบ และระยะต้องมากกว่า 0';return}
+  const pin=n('d'), roll=n('roll');
   const r=pangyaAnswer({
     pwr:n('cp'),ring:n('cr'),card:n('cc'),mascot:n('cm'),psCard:n('psc'),
-    club,kind,ps,distance:n('d'),height:n('h'),wind:n('w'),degree,
-    ground:n('ground')||100,spin:n('spin'),curve:0,
-    slope:n('s'),slopeFwd:0,vertical:n('t2')
+    club,kind,ps,pin,distance:club===13?pin:Math.max(.1,pin-roll),height:n('h'),wind:n('w'),degree,
+    ground:n('ground')||100,spin:n('spin'),curve:n('curve'),
+    slope:n('s'),slopeFwd:0,vertical:n('t2'),pscale:n('pscale')
   });
   if(!r){out.textContent='คำนวณช็อตนี้ไม่ได้ ลองเปลี่ยนไม้ ท่าตี หรือ Power Shot (สปินต้องไม่เกิน 30)';return}
   $('max').value=Math.round(r.full);
